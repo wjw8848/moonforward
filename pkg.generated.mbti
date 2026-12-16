@@ -1,0 +1,39 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wjw8848/moonforward"
+
+// Values
+pub fn encode_forward(String, Array[Event]) -> Bytes raise EncodeError
+
+pub fn encode_message(String, Event) -> Bytes raise EncodeError
+
+pub fn encode_packed_forward(String, Array[Event]) -> Bytes raise EncodeError
+
+// Errors
+pub suberror EncodeError {
+  InvalidNanoseconds(UInt32)
+}
+
+// Types and methods
+pub(all) struct Event {
+  time : Timestamp
+  record : Map[String, Value]
+}
+
+pub(all) enum Timestamp {
+  Seconds(Int64)
+  EventTime(UInt32, UInt32)
+}
+
+pub(all) enum Value {
+  Null
+  Bool(Bool)
+  Integer(Int64)
+  Float(Double)
+  Text(String)
+  List(Array[Value])
+  Object(Map[String, Value])
+}
+
+// Type aliases
+
+// Traits
