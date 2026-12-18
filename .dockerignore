@@ -1,0 +1,9 @@
+**
+!moon.mod
+!moon.pkg
+!*.mbt
+!tcp/
+!tcp/**
+!cmd/
+!cmd/demo/
+!cmd/demo/**

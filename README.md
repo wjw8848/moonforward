@@ -1,18 +1,25 @@
 # MoonForward
 
-MoonForward 是一个面向 Fluent Bit 和 Fluentd 的 MoonBit 日志投递客户端项目。首版的目标是让可信网络中的 MoonBit 服务通过 TCP 将结构化日志接入已有的 Forward 日志管道。
+MoonForward 是面向 Fluent Bit 和 Fluentd 的 MoonBit 日志投递客户端。报名 MVP 已能通过普通 TCP 将 Message、Forward 和未压缩的 PackedForward 三种帧发给 Fluent Bit。
 
-## 申报预研
+## 复现 Fluent Bit 投递
 
-目前可以编码 Forward v1 的 Message、Forward 和 PackedForward 帧，支持秒级时间戳和 EventTime。测试覆盖预期字节、嵌套字段、UTF-8 长度和时间戳范围。
+需要运行 Linux 容器的 Docker 和 PowerShell 7。在仓库根目录运行：
 
-```sh
-moon check --target native --deny-warn
-moon build --target wasm-gc
-moon test --target wasm-gc
+```powershell
+pwsh -NoProfile -File integration/verify.ps1
 ```
 
-TCP 投递、批次确认、有界队列和 JSON Lines CLI 是后续交付。当前的 Wasm GC 测试只运行无网络的编码逻辑，客户端计划使用 Native 后端。
+脚本在 Linux 容器中用 MoonBit Native 检查、构建并测试客户端，然后启动 Fluent Bit 4.2.3。MoonBit 示例通过容器内的 TCP 端口发送三帧。脚本从 Fluent Bit 的输出中核对五条事件的标签、ID、消息和纳秒时间戳，缺失或多出记录均会失败。接收端不会开放宿主机端口。
+
+如果已具备能编译 MoonBit Native 异步库的工具链和 Forward 接收端，也可以直接运行示例：
+
+```sh
+moon update
+moon run cmd/demo --target native -- 127.0.0.1:24224
+```
+
+库入口在 `wjw8848/moonforward/tcp`。调用 `send` 可选择消息模式和连接/写入超时。一次调用打开一条 TCP 连接，写出一个帧后关闭。成功返回表示本地写入完成，接收结果以 Fluent Bit 的输出为准。传输错误会返回给调用方。ACK、连接复用、重试、有界队列和 JSON Lines CLI 属于后续交付。
 
 ## 协议与许可
 
