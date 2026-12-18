@@ -13,3 +13,7 @@ keywords = [ "fluent-forward", "logging", "observability" ]
 preferred_target = "native"
 
 description = "Fluent Forward structured log delivery for MoonBit"
+
+import {
+  "moonbitlang/async@0.22.4",
+}

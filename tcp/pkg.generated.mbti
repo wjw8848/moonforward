@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wjw8848/moonforward/tcp"
+
+import {
+  "wjw8848/moonforward",
+}
+
+// Values
+pub async fn send(String, String, Array[@moonforward.Event], mode~ : Mode, timeout_ms? : Int32) -> Unit
+
+// Errors
+pub suberror SendError {
+  MessageNeedsOneEvent
+  EmptyBatch
+  InvalidTimeout
+}
+
+// Types and methods
+pub(all) enum Mode {
+  Message
+  Forward
+  PackedForward
+}
+
+// Type aliases
+
+// Traits

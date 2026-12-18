@@ -1,0 +1,28 @@
+///|
+async fn main {
+  let address = match @env.args() {
+    [_] => "127.0.0.1:24224"
+    [_, address] => address
+    _ => {
+      println("Usage: moon run cmd/demo --target native -- [IP:PORT]")
+      @env.exit(2)
+    }
+  }
+  let request : @moonforward.Event = {
+    time: EventTime(1_766_000_000U, 123_456_789U),
+    record: { "id": Integer(1), "message": Text("request complete") },
+  }
+  let worker : @moonforward.Event = {
+    time: EventTime(1_766_000_001U, 987_654_321U),
+    record: { "id": Integer(2), "message": Text("worker complete") },
+  }
+  @tcp.send(address, "moonforward.message", [request], mode=Message)
+  @tcp.send(address, "moonforward.forward", [request, worker], mode=Forward)
+  @tcp.send(
+    address,
+    "moonforward.packed",
+    [request, worker],
+    mode=PackedForward,
+  )
+  println("Wrote 5 events in 3 frames to \{address}.")
+}

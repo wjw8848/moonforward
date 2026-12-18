@@ -1,0 +1,7 @@
+import {
+  "wjw8848/moonforward",
+  "moonbitlang/async",
+  "moonbitlang/async/socket",
+}
+
+supported_targets = "+native"
