@@ -14,6 +14,12 @@ pwsh -NoProfile -File integration/verify.ps1 -Receiver Both
 
 脚本在 Linux 容器中构建、运行测试，并启动 Fluent Bit 4.2.3 和 Fluentd 1.19。发送器通过 Docker 网络中的服务名连接。两个接收端都要确认三种帧，并输出匹配的五条日志。Fluent Bit 还会接收 CLI 通过标准输入读取的日志。容器监听端口仅用于本次测试。详见[实测记录](integration/result.md)。
 
+主分支可以单独复现接收端中断。脚本只启动和重启它自己创建的 Fluent Bit 容器。首条日志确认后停止接收端，保持发送客户端运行，填满两条的队列并确认第三条入队请求被拒绝，再重启接收端核对未发送的两条日志。
+
+```powershell
+pwsh -NoProfile -File integration/recovery.ps1
+```
+
 ## 安装和使用
 
 需要 MoonBit Native 工具链。Linux 容器是已验证的环境。Windows 默认 MinGW 不支持本项目采用的异步依赖，建议使用 Linux 容器。使用较新的 GCC 时如果遇到 `posix_spawn_file_actions_addchdir_np` 未声明，参考 [Dockerfile 中的编译器配置](integration/Dockerfile)。

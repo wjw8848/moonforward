@@ -19,5 +19,8 @@ jobs:
       - name: Build, test and verify both real receivers
         shell: pwsh
         run: ./integration/verify.ps1 -Receiver Both
+      - name: Verify delivery across a Fluent Bit restart
+        shell: pwsh
+        run: ./integration/recovery.ps1 -SkipBuild
       - name: Check formatting
         run: docker run --rm --entrypoint moon moonforward-smoke:local fmt --check

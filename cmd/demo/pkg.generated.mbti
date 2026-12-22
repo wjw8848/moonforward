@@ -4,6 +4,7 @@ package "wjw8848/moonforward/cmd/demo"
 // Values
 
 // Errors
+type RecoveryDemoError
 
 // Types and methods
 

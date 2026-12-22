@@ -2,6 +2,10 @@
 async fn main {
   let address = match @env.args() {
     [_] => "127.0.0.1:24224"
+    [_, "--recovery", address] => {
+      run_recovery_demo(address)
+      return
+    }
     [_, address] => address
     _ => {
       println("Usage: moon run cmd/demo --target native -- [HOST:PORT]")
