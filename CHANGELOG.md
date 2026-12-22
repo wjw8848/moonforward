@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Write PackedForward entries directly to the request buffer. Verify bin8, bin16 and bin32 boundaries and reject oversized frames before copying entries.
+
 - Enforce the entry byte budget during encoding and reject records deeper than 128 containers.
 
 - Open a new TCP connection for each batch when ACK is disabled, so receivers can close after every frame.

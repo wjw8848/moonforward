@@ -69,11 +69,28 @@ pub fn encode_entries(
     PackedForward => {
       write_array_header(out, 2 + extra)
       write_string(out, tag)
-      let packed = Buffer()
+      // Append the encoded entries directly to the request. The binary header
+      // needs only their combined length, not a separate payload buffer.
+      let mut payload_length = 0L
       for entry in entries {
-        packed.write_bytesview(entry.bytes[:])
+        payload_length += entry.size().to_int64()
       }
-      write_binary(out, packed.to_bytes()[:])
+      let header_length = binary_header_size(payload_length).to_int64()
+      let options = Buffer()
+      write_chunk(options, chunk)
+      let frame_length = out.length().to_int64() +
+        header_length +
+        payload_length +
+        options.length().to_int64()
+      if frame_length > 0x7fffffffL {
+        raise PackedFrameTooLarge(frame_length)
+      }
+      write_binary_header(out, payload_length.to_int())
+      for entry in entries {
+        out.write_bytesview(entry.bytes[:])
+      }
+      out.write_bytesview(options.to_bytes()[:])
+      return out.to_bytes()
     }
   }
   write_chunk(out, chunk)

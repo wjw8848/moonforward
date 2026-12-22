@@ -10,6 +10,7 @@ pub suberror EncodeError {
   MessageEntryCount
   EncodedEntryTooLarge(Int32)
   RecordNestingLimit
+  PackedFrameTooLarge(Int64)
 }
 
 ///|
