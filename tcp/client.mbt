@@ -91,6 +91,7 @@ struct Client {
 /// queue within the configured close deadline.
 pub async fn[R] with_client(config : Config, body : async (Client) -> R) -> R {
   if config.tag.is_empty() ||
+    config.tag.length() > 1024 ||
     @utf8.encode(config.tag).length() > 1024 ||
     config.max_queue_events <= 0 ||
     config.max_queue_bytes <= 0 ||
@@ -146,12 +147,17 @@ pub async fn Client::enqueue(self : Client, event : @moonforward.Event) -> Unit 
   if self.closing {
     raise ClientClosed
   }
-  let entry = @moonforward.EncodedEntry::encode(event)
-  let size = entry.size()
-  if size > self.config.max_batch_bytes {
-    self.stats = { ..self.stats, rejected: self.stats.rejected + 1L, }
-    raise EventTooLarge
+  let entry = @moonforward.EncodedEntry::encode_bounded(
+    event,
+    max_bytes=self.config.max_batch_bytes,
+  ) catch {
+    @moonforward.EncodedEntryTooLarge(_) => {
+      self.stats = { ..self.stats, rejected: self.stats.rejected + 1L, }
+      raise EventTooLarge
+    }
+    err => raise err
   }
+  let size = entry.size()
   while self.queue.length() >= self.config.max_queue_events ||
         size > self.config.max_queue_bytes - self.queue_bytes {
     if self.closing {

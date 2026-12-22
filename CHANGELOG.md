@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Enforce the entry byte budget during encoding and reject records deeper than 128 containers.
+
 - Open a new TCP connection for each batch when ACK is disabled, so receivers can close after every frame.
 - Cover delayed and oversized ACKs, byte-based admission, timed batching and close timeout recovery.
 

@@ -1,6 +1,10 @@
 ///|
 fn write_string(out : Buffer, value : String) -> Unit {
-  let bytes = @utf8.encode(value)
+  write_string_bytes(out, @utf8.encode(value))
+}
+
+///|
+fn write_string_bytes(out : Buffer, bytes : Bytes) -> Unit {
   let length = bytes.length()
   if length <= 31 {
     out.write_byte((0xa0 + length).to_byte())

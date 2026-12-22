@@ -14,11 +14,14 @@ pub fn encode_packed_forward(String, Array[Event], chunk? : String) -> Bytes rai
 pub suberror EncodeError {
   InvalidNanoseconds(UInt32)
   MessageEntryCount
+  EncodedEntryTooLarge(Int32)
+  RecordNestingLimit
 }
 
 // Types and methods
 type EncodedEntry
 pub fn EncodedEntry::encode(Event) -> Self raise EncodeError
+pub fn EncodedEntry::encode_bounded(Event, max_bytes~ : Int32) -> Self raise EncodeError
 pub fn EncodedEntry::size(Self) -> Int32
 
 pub(all) struct Event {

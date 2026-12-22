@@ -13,10 +13,25 @@ struct EncodedEntry {
 
 ///|
 pub fn EncodedEntry::encode(event : Event) -> EncodedEntry raise EncodeError {
+  EncodedEntry::encode_bounded(event, max_bytes=0x7fffffff)
+}
+
+///|
+/// Encodes an entry while enforcing its MessagePack byte budget. The tag and
+/// surrounding request frame are not part of this budget.
+pub fn EncodedEntry::encode_bounded(
+  event : Event,
+  max_bytes~ : Int32,
+) -> EncodedEntry raise EncodeError {
+  if max_bytes <= 0 {
+    raise EncodedEntryTooLarge(max_bytes)
+  }
   let out = Buffer()
   write_array_header(out, 2)
   write_time(out, event.time)
-  write_record(out, event.record)
+  let encoder : RecordEncoder = { output: out, limit: max_bytes, }
+  encoder.reserve(0)
+  encoder.record(event.record, 1)
   { bytes: out.to_bytes(), }
 }
 
