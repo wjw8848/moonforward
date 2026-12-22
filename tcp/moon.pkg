@@ -1,7 +1,13 @@
 import {
   "wjw8848/moonforward",
   "moonbitlang/async",
+  "moonbitlang/async/cond_var",
   "moonbitlang/async/socket",
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/random",
+  "moonbitlang/core/deque",
+  "moonbitlang/core/cmp",
 }
 
 supported_targets = "+native"

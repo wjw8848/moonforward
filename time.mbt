@@ -7,6 +7,7 @@ pub(all) enum Timestamp {
 ///|
 pub suberror EncodeError {
   InvalidNanoseconds(UInt32)
+  MessageEntryCount
 }
 
 ///|

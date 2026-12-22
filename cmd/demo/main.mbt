@@ -16,13 +16,19 @@ async fn main {
     time: EventTime(1_766_000_001U, 987_654_321U),
     record: { "id": Integer(2), "message": Text("worker complete") },
   }
-  @tcp.send(address, "moonforward.message", [request], mode=Message)
-  @tcp.send(address, "moonforward.forward", [request, worker], mode=Forward)
+  @tcp.send(address, "moonforward.message", [request], mode=Message, ack=true)
+  @tcp.send(
+    address,
+    "moonforward.forward",
+    [request, worker],
+    mode=Forward,
+    ack=true,
+  )
   @tcp.send(
     address,
     "moonforward.packed",
     [request, worker],
     mode=PackedForward,
   )
-  println("Wrote 5 events in 3 frames to \{address}.")
+  println("Received ACKs for 5 events in 3 frames to \{address}.")
 }

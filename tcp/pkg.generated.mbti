@@ -2,13 +2,30 @@
 package "wjw8848/moonforward/tcp"
 
 import {
+  "moonbitlang/core/json",
   "wjw8848/moonforward",
 }
 
 // Values
-pub async fn send(String, String, Array[@moonforward.Event], mode~ : Mode, timeout_ms? : Int32) -> Unit
+pub fn new_chunk_id() -> String
+
+pub async fn send(String, String, Array[@moonforward.Event], mode~ : @moonforward.Mode, timeout_ms? : Int32, ack? : Bool) -> Unit
+
+pub async fn[R] with_client(Config, async (Client) -> R) -> R
 
 // Errors
+pub suberror AckError {
+  MalformedAck
+  MismatchedAck
+}
+
+pub suberror ClientError {
+  InvalidConfig
+  ClientClosed
+  QueueFull
+  EventTooLarge
+}
+
 pub suberror SendError {
   MessageNeedsOneEvent
   EmptyBatch
@@ -16,12 +33,50 @@ pub suberror SendError {
 }
 
 // Types and methods
-pub(all) enum Mode {
-  Message
-  Forward
-  PackedForward
+pub(all) enum Backpressure {
+  Wait
+  Reject
+  DropOldest
+}
+
+type Client
+pub async fn Client::close(Self) -> Stats
+pub async fn Client::enqueue(Self, @moonforward.Event) -> Unit
+pub async fn Client::flush(Self, timeout_ms? : Int32) -> Stats
+pub fn Client::stats(Self) -> Stats
+
+pub(all) struct Config {
+  address : String
+  tag : String
+  mode : @moonforward.Mode
+  ack : Bool
+  max_queue_events : Int32
+  max_queue_bytes : Int32
+  max_batch_events : Int32
+  max_batch_bytes : Int32
+  batch_wait_ms : Int32
+  timeout_ms : Int32
+  retries : Int32
+  close_timeout_ms : Int32
+  backpressure : Backpressure
+}
+pub fn Config::defaults(String, String) -> Self
+
+#derive(@json.ToJson)
+pub struct Stats {
+  accepted : Int64
+  acknowledged : Int64
+  written : Int64
+  failed : Int64
+  uncertain : Int64
+  dropped : Int64
+  rejected : Int64
+  retries : Int64
+  pending : Int32
+  last_error : String?
 }
 
 // Type aliases
+pub using @moonforward {type Mode}
 
 // Traits
