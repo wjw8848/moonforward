@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expose batching, queue, retry and shutdown limits as CLI options with input validation.
+
 - Reproduce a real Fluent Bit restart in CI and verify reconnect, queue rejection and final event IDs.
 
 - Resolve hostnames and container service names for one-shot and queued delivery. Verify both receiver deployments over Docker DNS.

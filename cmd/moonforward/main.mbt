@@ -1,7 +1,4 @@
 ///|
-let usage = "Usage: moonforward [--no-ack] [--mode=message|forward|packed] HOST:PORT TAG [FILE|-]"
-
-///|
 async fn deliver_input(config : @tcp.Config, input : &@io.Reader) -> Int32 {
   @tcp.with_client(config, client => {
     let input_ok = try {
@@ -44,34 +41,8 @@ async fn main {
     println("moonforward 0.1.0")
     return
   }
-  let mut ack = true
-  let mut mode : @tcp.Mode = PackedForward
-  let mut index = 0
-  while index < args.length() {
-    match args[index] {
-      "--no-ack" => ack = false
-      "--mode=message" => mode = Message
-      "--mode=forward" => mode = Forward
-      "--mode=packed" => mode = PackedForward
-      option if option.has_prefix("--") => {
-        @stdio.stderr.write("Unknown option: \{option}\n" + usage + "\n")
-        @env.exit(2)
-      }
-      _ => break
-    }
-    index += 1
-  }
-  let args = args[index:]
-  let (address, tag, file) = match args {
-    [address, tag] => (address, tag, "-")
-    [address, tag, file] => (address, tag, file)
-    _ => {
-      @stdio.stderr.write(usage + "\n")
-      @env.exit(2)
-    }
-  }
-  let config = { ..@tcp.Config::defaults(address, tag), ack, mode, }
   let status = try {
+    let (config, file) = parse_options(args)
     if file == "-" {
       deliver_input(config, @stdio.stdin)
     } else {
@@ -80,6 +51,14 @@ async fn main {
       deliver_input(config, input)
     }
   } catch {
+    UsageError(detail) => {
+      @stdio.stderr.write(detail + "\n" + usage + "\n")
+      2
+    }
+    @tcp.InvalidConfig => {
+      @stdio.stderr.write("invalid client configuration or tag\n")
+      2
+    }
     @tcp.InvalidEndpoint(address) => {
       @stdio.stderr.write(
         "invalid endpoint \{address}; use HOST:PORT or [IPv6]:PORT\n",

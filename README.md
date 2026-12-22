@@ -33,6 +33,18 @@ moonforward --mode=forward 127.0.0.1:24224 app.jobs results.jsonl
 
 主分支接受 IPv4 地址、方括号内的 IPv6 地址以及域名或容器服务名，例如 `fluent-bit:24224`。安装已发布的 0.1.0 时请使用示例中的 IP 地址。CLI 默认启用 ACK 和 PackedForward。输入行必须是 UTF-8 JSON 对象，单行最多 256 KiB。遇到无效行时报告行号，停止读取并尝试投递此前已入队的事件。CLI 用当前系统时间为事件打时间戳，系统时钟精度为毫秒。统计写到 stdout，诊断写到 stderr。统计中 64 位整数使用十进制字符串，以免 JSON 使用者丢失精度。退出码 `0` 为成功，`1` 为连接、投递或关闭失败，`2` 为用法或 JSON Lines 输入错误。
 
+### 调整 CLI 投递策略
+
+在主分支源码目录运行 `moon run cmd/moonforward --target native -- --help` 可查看全部参数。例如，将每批限制为 32 条，待发队列限制为 256 条，每次投递最多等待 2 秒，失败后再尝试一次：
+
+```sh
+moon run cmd/moonforward --target native -- \
+  --batch-events=32 --queue-events=256 --timeout-ms=2000 --retries=1 \
+  forward-receiver:24224 app.requests events.jsonl
+```
+
+`--batch-bytes` 和 `--queue-bytes` 按编码后的事件字节计量，前者必须小于等于后者。`--flush-ms=0` 关闭等待合批的延时，`--close-timeout-ms` 控制输入结束后的排空期限。
+
 ### MoonBit 库
 
 在调用方的包中导入 `wjw8848/moonforward` 和 `wjw8848/moonforward/tcp`：

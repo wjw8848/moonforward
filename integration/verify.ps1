@@ -50,12 +50,34 @@ function Test-MoonForwardReceiver {
         $events
         Write-Output "PASS $Kind delivered and acknowledged all five events"
         if ($Kind -eq 'FluentBit') {
-            $json = '{"id":101}', '{"id":102}' | docker run -i --rm --network $network --entrypoint moon $image run cmd/moonforward --target native -- forward-receiver:24224 moonforward.cli
+            $cli = '/work/_build/native/debug/build/cmd/moonforward/moonforward.exe'
+            $json = '{"id":101}', '{"id":102}' | docker run -i --rm --network $network --entrypoint $cli $image --batch-events=1 --batch-bytes=128 --queue-events=1 --queue-bytes=256 --flush-ms=0 --timeout-ms=2000 --retries=0 --close-timeout-ms=5000 forward-receiver:24224 moonforward.cli
             $stats = $json | ConvertFrom-Json
             if ($stats.accepted -ne 2 -or $stats.acknowledged -ne 2 -or $stats.pending -ne 0) {
                 throw "Unexpected CLI delivery totals $json"
             }
+            $deadline = [DateTime]::UtcNow.AddSeconds(10)
+            do {
+                $cliIds = @(docker logs $name 2>&1 | ForEach-Object {
+                    if ("$_" -match '^\[\d+\] moonforward\.cli: .*"id"=>(\d+)\}\]$') {
+                        [int] $Matches[1]
+                    }
+                })
+                if ($cliIds.Count -ge 2) { break }
+                Start-Sleep -Milliseconds 200
+            } while ([DateTime]::UtcNow -lt $deadline)
+            if (($cliIds -join ',') -ne '101,102') { throw "Unexpected CLI event IDs $cliIds" }
             Write-Output "PASS JSON Lines CLI $json"
+
+            $invalid = & {
+                $PSNativeCommandUseErrorActionPreference = $false
+                $lines = docker run --rm --network none --entrypoint $cli $image --batch-bytes=257 --queue-bytes=256 forward-receiver:24224 moonforward.invalid 2>&1
+                @{ status = $LASTEXITCODE; detail = $lines -join [Environment]::NewLine }
+            }
+            if ($invalid.status -ne 2 -or $invalid.detail -notmatch '--batch-bytes must be at most --queue-bytes') {
+                throw "Unexpected invalid CLI result $($invalid.status) $($invalid.detail)"
+            }
+            Write-Output 'PASS invalid CLI budgets fail with exit code 2'
         }
     } finally {
         try {

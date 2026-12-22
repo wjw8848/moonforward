@@ -6,6 +6,8 @@ package "wjw8848/moonforward/cmd/moonforward"
 // Errors
 type InputError
 
+type UsageError
+
 // Types and methods
 
 // Type aliases
