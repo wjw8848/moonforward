@@ -1,26 +1,51 @@
 # MoonForward
 
-MoonForward 是面向 Fluent Bit 和 Fluentd 的 MoonBit 日志投递客户端。报名 MVP 已能通过普通 TCP 将 Message、Forward 和未压缩的 PackedForward 三种帧发给 Fluent Bit。
+MoonBit Native 的 Fluent Forward v1 日志投递库和 JSON Lines 命令行工具。适合把 Web 请求日志、批处理结果和运维事件送入可信网络内已有的 Fluent Bit 或 Fluentd。
 
-## 复现 Fluent Bit 投递
+## 快速验证
 
-需要运行 Linux 容器的 Docker 和 PowerShell 7。在仓库根目录运行：
+安装 Docker（Linux 容器）和 PowerShell 7，在仓库根目录执行：
 
 ```powershell
-pwsh -NoProfile -File integration/verify.ps1
+pwsh -NoProfile -File integration/verify.ps1 -Receiver Both
 ```
 
-脚本在 Linux 容器中用 MoonBit Native 检查、构建并测试客户端，然后启动 Fluent Bit 4.2.3。MoonBit 示例通过容器内的 TCP 端口发送三帧。脚本从 Fluent Bit 的输出中核对五条事件的标签、ID、消息和纳秒时间戳，缺失或多出记录均会失败。接收端不会开放宿主机端口。
+脚本在 Linux 容器中构建、运行测试，并启动 Fluent Bit 4.2.3 和 Fluentd 1.19。两边都要确认三种帧，并输出匹配的五条日志。Fluent Bit 还会接收 CLI 通过标准输入读取的日志。容器监听端口仅用于本次测试。详见[实测记录](integration/result.md)。
 
-如果已具备能编译 MoonBit Native 异步库的工具链和 Forward 接收端，也可以直接运行示例：
+## 安装和使用
+
+需要 MoonBit Native 工具链。Linux 容器是已验证的环境。Windows 默认 MinGW 不支持本项目采用的异步依赖，建议使用 Linux 容器。使用较新的 GCC 时如果遇到 `posix_spawn_file_actions_addchdir_np` 未声明，参考 [Dockerfile 中的编译器配置](integration/Dockerfile)。
 
 ```sh
-moon update
-moon run cmd/demo --target native -- 127.0.0.1:24224
+moon add wjw8848/moonforward@0.1.0
+moon install wjw8848/moonforward/cmd/moonforward@0.1.0
+printf '%s\n' '{"id":1,"status":200}' | moonforward 127.0.0.1:24224 app.requests
+moonforward --mode=forward 127.0.0.1:24224 app.jobs results.jsonl
 ```
 
-库入口在 `wjw8848/moonforward/tcp`。调用 `send` 可选择消息模式和连接/写入超时。一次调用打开一条 TCP 连接，写出一个帧后关闭。成功返回表示本地写入完成，接收结果以 Fluent Bit 的输出为准。传输错误会返回给调用方。ACK、连接复用、重试、有界队列和 JSON Lines CLI 属于后续交付。
+CLI 默认启用 ACK 和 PackedForward。输入行必须是 UTF-8 JSON 对象，单行最多 256 KiB。遇到无效行时报告行号，停止读取并尝试投递此前已入队的事件。CLI 用当前系统时间为事件打时间戳，系统时钟精度为毫秒。统计写到 stdout，诊断写到 stderr。统计中 64 位整数使用十进制字符串，以免 JSON 使用者丢失精度。退出码 `0` 为成功，`1` 为连接、投递或关闭失败，`2` 为用法或 JSON Lines 输入错误。
+
+### MoonBit 库
+
+在调用方的包中导入 `wjw8848/moonforward` 和 `wjw8848/moonforward/tcp`：
+
+```moonbit
+async fn emit_request() -> Unit {
+  let config = @tcp.Config::defaults("127.0.0.1:24224", "app.requests")
+  @tcp.with_client(config, client => {
+    let event : @moonforward.Event = {
+      time: EventTime(1766000000U, 123456789U),
+      record: { "request_id": Text("req-42"), "status": Integer(200) },
+    }
+    client.enqueue(event)
+    let stats = client.close()
+    println(stats.acknowledged)
+  })
+}
+```
+
+`@tcp.send` 适合单次投递。连续投递时使用 `with_client` 复用 ACK 连接、按条数/编码后大小/等待时间分批，并按配置处理队列已满。每个客户端配置一个 Tag。队列及在途批次分别有界。详见[交付语义和运行边界](docs/delivery.md)。
 
 ## 协议与许可
 
-按 [Forward v1 规范](https://github.com/fluent/fluentd/wiki/Forward-Protocol-Specification-v1) 原创实现。以 [fluent-logger-golang](https://github.com/fluent/fluent-logger-golang)（Apache-2.0）作为客户端行为的参考，不移植其源码。本项目采用 Apache-2.0。
+按 [Forward v1 规范](https://github.com/fluent/fluentd/wiki/Forward-Protocol-Specification-v1) 原创实现其普通 TCP 日志投递子集。以 [fluent-logger-golang](https://github.com/fluent/fluent-logger-golang)（Apache-2.0）作为设计参考。项目为 [Apache-2.0](LICENSE)，TCP 依赖 [moonbitlang/async](https://github.com/moonbitlang/async)（Apache-2.0）。

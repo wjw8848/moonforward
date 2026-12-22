@@ -1,0 +1,21 @@
+name: MoonForward checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, test and verify both real receivers
+        shell: pwsh
+        run: ./integration/verify.ps1 -Receiver Both
+      - name: Check formatting
+        run: docker run --rm --entrypoint moon moonforward-smoke:local fmt --check

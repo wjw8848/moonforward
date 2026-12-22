@@ -1,35 +1,67 @@
+param(
+    [ValidateSet('FluentBit', 'Fluentd', 'Both')]
+    [string] $Receiver = 'FluentBit'
+)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$config = Join-Path $PSScriptRoot 'fluent-bit.conf'
-$receiver = "moonforward-smoke-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
 $image = 'moonforward-smoke:local'
-$fluentBit = 'fluent/fluent-bit:4.2.3'
 $expected = @(
-    '[0] moonforward.message: [[1766000000.123456789, {}], {"id"=>1, "message"=>"request complete"}]'
-    '[0] moonforward.forward: [[1766000000.123456789, {}], {"id"=>1, "message"=>"request complete"}]'
-    '[1] moonforward.forward: [[1766000001.987654321, {}], {"id"=>2, "message"=>"worker complete"}]'
-    '[0] moonforward.packed: [[1766000000.123456789, {}], {"id"=>1, "message"=>"request complete"}]'
-    '[1] moonforward.packed: [[1766000001.987654321, {}], {"id"=>2, "message"=>"worker complete"}]'
+    'moonforward.message|1766000000.123456789|1|request complete'
+    'moonforward.forward|1766000000.123456789|1|request complete'
+    'moonforward.forward|1766000001.987654321|2|worker complete'
+    'moonforward.packed|1766000000.123456789|1|request complete'
+    'moonforward.packed|1766000001.987654321|2|worker complete'
 )
-docker build -f (Join-Path $PSScriptRoot 'Dockerfile') -t $image $repo
-docker run --rm -d --name $receiver --mount "type=bind,source=$config,target=/fluent-bit/etc/moonforward.conf,readonly" $fluentBit -c /fluent-bit/etc/moonforward.conf | Out-Null
-try {
-    # Give the receiver time to open its container-local listening socket.
-    Start-Sleep -Seconds 2
-    docker run --rm --network "container:$receiver" $image 127.0.0.1:24224
-    $deadline = [DateTime]::UtcNow.AddSeconds(10)
-    do {
-        $logs = docker logs $receiver 2>&1
-        $events = @($logs | ForEach-Object { "$_" } | Where-Object { $_ -match '^\[\d+\] moonforward\.' })
-        if ($events.Count -ge $expected.Count) { break }
-        Start-Sleep -Milliseconds 200
-    } while ([DateTime]::UtcNow -lt $deadline)
-    if ($events.Count -ne $expected.Count -or (Compare-Object $expected $events -CaseSensitive)) {
-        throw ("Expected exactly five matching Fluent Bit events. Receiver logs:" + [Environment]::NewLine + ($logs -join [Environment]::NewLine))
+
+function Get-MoonForwardDemoEvent {
+    param([string] $Line)
+    if ($Line -match '^\[\d+\] (moonforward\.(?:message|forward|packed)): \[\[(\d+\.\d+), \{\}\], \{"id"=>(\d+), "message"=>"([^"]+)"\}\]$') {
+        "$($Matches[1])|$($Matches[2])|$($Matches[3])|$($Matches[4])"
+    } elseif ($Line -match '^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\.(\d{9}) ([+-]\d{4}) (moonforward\.(?:message|forward|packed)): (\{.*\})$') {
+        $seconds = [DateTimeOffset]::Parse("$($Matches[1]) $($Matches[3])", [CultureInfo]::InvariantCulture).ToUnixTimeSeconds()
+        $record = $Matches[5] | ConvertFrom-Json
+        "$($Matches[4])|$seconds.$($Matches[2])|$($record.id)|$($record.message)"
     }
-    $events
-    Write-Output 'PASS: Fluent Bit received all five events with the expected tags, fields and nanosecond timestamps.'
-} finally {
-    docker stop $receiver | Out-Null
+}
+
+function Test-MoonForwardReceiver {
+    param([string] $Kind, [string] $ReceiverImage, [string] $Config, [string] $ContainerConfig, [string[]] $Arguments)
+    $name = "moonforward-smoke-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
+    $configPath = Join-Path $PSScriptRoot $Config
+    docker run --rm -d --name $name --mount "type=bind,source=$configPath,target=$ContainerConfig,readonly" $ReceiverImage @Arguments | Out-Null
+    try {
+        Start-Sleep -Seconds 3
+        docker run --rm --network "container:$name" $image 127.0.0.1:24224
+        $deadline = [DateTime]::UtcNow.AddSeconds(10)
+        do {
+            $logs = docker logs $name 2>&1
+            $events = @($logs | ForEach-Object { Get-MoonForwardDemoEvent "$_" })
+            if ($events.Count -ge $expected.Count) { break }
+            Start-Sleep -Milliseconds 200
+        } while ([DateTime]::UtcNow -lt $deadline)
+        if ($events.Count -ne $expected.Count -or (Compare-Object $expected $events -CaseSensitive)) {
+            throw ("Unexpected $Kind events:" + [Environment]::NewLine + ($logs -join [Environment]::NewLine))
+        }
+        $events
+        Write-Output "PASS $Kind delivered and acknowledged all five events"
+        if ($Kind -eq 'FluentBit') {
+            $json = '{"id":101}', '{"id":102}' | docker run -i --rm --network "container:$name" --entrypoint moon $image run cmd/moonforward --target native -- 127.0.0.1:24224 moonforward.cli
+            $stats = $json | ConvertFrom-Json
+            if ($stats.accepted -ne 2 -or $stats.acknowledged -ne 2 -or $stats.pending -ne 0) {
+                throw "Unexpected CLI delivery totals $json"
+            }
+            Write-Output "PASS JSON Lines CLI $json"
+        }
+    } finally {
+        docker stop $name | Out-Null
+    }
+}
+
+docker build -f (Join-Path $PSScriptRoot 'Dockerfile') -t $image $repo
+if ($Receiver -in @('FluentBit', 'Both')) {
+    Test-MoonForwardReceiver 'FluentBit' 'fluent/fluent-bit:4.2.3' 'fluent-bit.conf' '/fluent-bit/etc/moonforward.conf' @('-c', '/fluent-bit/etc/moonforward.conf')
+}
+if ($Receiver -in @('Fluentd', 'Both')) {
+    Test-MoonForwardReceiver 'Fluentd' 'fluent/fluentd:v1.19-debian-1' 'fluentd.conf' '/fluentd/etc/fluent.conf' @()
 }

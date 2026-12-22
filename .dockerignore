@@ -7,3 +7,5 @@
 !cmd/
 !cmd/demo/
 !cmd/demo/**
+!cmd/moonforward/
+!cmd/moonforward/**

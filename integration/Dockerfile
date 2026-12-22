@@ -16,6 +16,7 @@ WORKDIR /work
 COPY moon.mod moon.pkg *.mbt ./
 COPY tcp/ tcp/
 COPY cmd/demo/ cmd/demo/
+COPY cmd/moonforward/ cmd/moonforward/
 RUN moon update && moon check --target native --deny-warn && moon test --target native \
-    && moon build --target native cmd/demo
+    && moon build --target native cmd/demo cmd/moonforward
 ENTRYPOINT ["moon", "run", "cmd/demo", "--target", "native", "--"]
