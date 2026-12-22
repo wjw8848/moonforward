@@ -57,6 +57,8 @@ async fn Client::deliver(
           acknowledged: self.stats.acknowledged + count,
         }
       } else {
+        // Receivers may close a connection after a frame without a chunk option.
+        session.disconnect()
         self.stats = { ..self.stats, written: self.stats.written + count, }
       }
       return

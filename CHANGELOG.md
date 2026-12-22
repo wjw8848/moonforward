@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Open a new TCP connection for each batch when ACK is disabled, so receivers can close after every frame.
+- Cover delayed and oversized ACKs, byte-based admission, timed batching and close timeout recovery.
+
 ## 0.1.0
 
 - Message, Forward and PackedForward frames with EventTime and chunk options.

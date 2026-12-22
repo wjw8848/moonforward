@@ -2,7 +2,9 @@
 
 MoonBit Native 的 Fluent Forward v1 日志投递库和 JSON Lines 命令行工具。适合把 Web 请求日志、批处理结果和运维事件送入可信网络内已有的 Fluent Bit 或 Fluentd。
 
-## 快速验证
+## 验收与复现
+
+可从 [最新 CI](https://github.com/wjw8848/moonforward/actions/workflows/check.yml)、[0.1.0 发布版](https://github.com/wjw8848/moonforward/releases/tag/v0.1.0)和[投递语义](docs/delivery.md)核对当前主分支与发布状态。
 
 安装 Docker（Linux 容器）和 PowerShell 7，在仓库根目录执行：
 
