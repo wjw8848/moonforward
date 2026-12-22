@@ -45,6 +45,8 @@ moon run cmd/moonforward --target native -- \
 
 `--batch-bytes` 和 `--queue-bytes` 按编码后的事件字节计量，前者必须小于等于后者。`--flush-ms=0` 关闭等待合批的延时，`--close-timeout-ms` 控制输入结束后的排空期限。
 
+主分支 CLI 在 Linux 上按 Ctrl+C 会停止读入，并按 `--close-timeout-ms` 尝试排空已接纳日志。结束前会输出统计。用 Docker 运行 CLI 时建议添加 `--init`，以保留正常的中断退出状态。
+
 ### MoonBit 库
 
 在调用方的包中导入 `wjw8848/moonforward` 和 `wjw8848/moonforward/tcp`：

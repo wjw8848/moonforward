@@ -25,6 +25,87 @@ function Get-MoonForwardDemoEvent {
     }
 }
 
+function Wait-MoonForwardInterruptEvents {
+    param([string] $ReceiverName, [string] $Tag, [int] $Count)
+    $deadline = [DateTime]::UtcNow.AddSeconds(12)
+    do {
+        $eventIds = @(docker logs $ReceiverName 2>&1 | ForEach-Object {
+            if ("$_" -match ('^\[\d+\] ' + [regex]::Escape($Tag) + ': .*"id"=>(\d+)\}\]$')) {
+                [int] $Matches[1]
+            }
+        })
+        if ($eventIds.Count -ge $Count) { return $eventIds }
+        Start-Sleep -Milliseconds 200
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw "Expected $Count interrupt scenario events, received $($eventIds.Count)"
+}
+
+function Test-MoonForwardInterrupt {
+    param([string] $Network, [string] $ReceiverName, [string] $Cli, [switch] $DrainTimeout)
+    $scenario = if ($DrainTimeout) { 'interrupt-timeout' } else { 'interrupt' }
+    $senderName = "$ReceiverName-$scenario"
+    $tag = "moonforward.$scenario"
+    $closeDeadline = if ($DrainTimeout) { '--close-timeout-ms=350' } else { '--close-timeout-ms=5000' }
+    $paused = $false
+    $start = [Diagnostics.ProcessStartInfo]::new('docker')
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardInput = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    foreach ($argument in @(
+        'run', '--rm', '--init', '-i', '--name', $senderName, '--network', $Network,
+        '--entrypoint', $Cli, $image, '--batch-events=2', '--flush-ms=60000',
+        $closeDeadline, 'forward-receiver:24224', $tag
+    )) {
+        $start.ArgumentList.Add($argument)
+    }
+    $process = [Diagnostics.Process]::Start($start)
+    $stdout = $process.StandardOutput.ReadToEndAsync()
+    $stderr = $process.StandardError.ReadToEndAsync()
+    try {
+        # Keep stdin open, so EOF cannot cause the final batch to be sent.
+        $process.StandardInput.Write("{`"id`":201}`n{`"id`":202}`n{`"id`":203}`n")
+        $process.StandardInput.Flush()
+        $before = @(Wait-MoonForwardInterruptEvents $ReceiverName $tag 2)
+        if (($before -join ',') -ne '201,202') { throw "Expected a partial batch to remain queued, got $before" }
+
+        if ($DrainTimeout) {
+            docker pause $ReceiverName | Out-Null
+            $paused = $true
+        }
+        docker kill --signal=SIGINT $senderName | Out-Null
+        if (!$process.WaitForExit(12000)) { throw 'SIGINT did not stop the CLI within its drain deadline' }
+        $output = $stdout.GetAwaiter().GetResult()
+        $diagnostic = $stderr.GetAwaiter().GetResult()
+        if ($process.ExitCode -ne 130 -or $diagnostic -notmatch 'interrupted; draining accepted logs') {
+            throw "Unexpected interrupt status $($process.ExitCode). Output: $output. Diagnostics: $diagnostic"
+        }
+        $stats = $output | ConvertFrom-Json
+        if ($DrainTimeout) {
+            if ($stats.accepted -ne 3 -or $stats.acknowledged -ne 2 -or $stats.pending -ne 1 -or
+                $diagnostic -notmatch 'interrupted before draining finished') {
+                throw "Unexpected drain timeout result $output $diagnostic"
+            }
+            Write-Output 'PASS SIGINT drain deadline reported one unfinished event'
+            return
+        }
+        if ($stats.accepted -ne 3 -or $stats.acknowledged -ne 3 -or $stats.pending -ne 0) {
+            throw "Unexpected interrupt statistics $output"
+        }
+        $after = @(Wait-MoonForwardInterruptEvents $ReceiverName $tag 3)
+        if (($after -join ',') -ne '201,202,203') { throw "Unexpected interrupt recipient IDs $after" }
+        Write-Output 'PASS SIGINT drained the partial batch and exited with status 130'
+    } finally {
+        if ($paused) { docker unpause $ReceiverName | Out-Null }
+        if (!$process.HasExited) {
+            $PSNativeCommandUseErrorActionPreference = $false
+            docker rm -f $senderName 2>$null | Out-Null
+        }
+        $process.Dispose()
+    }
+}
+
 function Test-MoonForwardReceiver {
     param([string] $Kind, [string] $ReceiverImage, [string] $Config, [string] $ContainerConfig, [string[]] $Arguments)
     $name = "moonforward-smoke-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
@@ -78,6 +159,8 @@ function Test-MoonForwardReceiver {
                 throw "Unexpected invalid CLI result $($invalid.status) $($invalid.detail)"
             }
             Write-Output 'PASS invalid CLI budgets fail with exit code 2'
+            Test-MoonForwardInterrupt $network $name $cli
+            Test-MoonForwardInterrupt $network $name $cli -DrainTimeout
         }
     } finally {
         try {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Drain accepted CLI events on interruption, report unfinished work at the deadline, and exercise SIGINT with a live receiver.
+
 - Expose batching, queue, retry and shutdown limits as CLI options with input validation.
 
 - Reproduce a real Fluent Bit restart in CI and verify reconnect, queue rejection and final event IDs.
