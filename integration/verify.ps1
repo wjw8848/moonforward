@@ -29,10 +29,14 @@ function Test-MoonForwardReceiver {
     param([string] $Kind, [string] $ReceiverImage, [string] $Config, [string] $ContainerConfig, [string[]] $Arguments)
     $name = "moonforward-smoke-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
     $configPath = Join-Path $PSScriptRoot $Config
-    docker run --rm -d --name $name --mount "type=bind,source=$configPath,target=$ContainerConfig,readonly" $ReceiverImage @Arguments | Out-Null
+    $network = "$name-network"
+    $started = $false
+    docker network create $network | Out-Null
     try {
+        docker run --rm -d --name $name --network $network --network-alias forward-receiver --mount "type=bind,source=$configPath,target=$ContainerConfig,readonly" $ReceiverImage @Arguments | Out-Null
+        $started = $true
         Start-Sleep -Seconds 3
-        docker run --rm --network "container:$name" $image 127.0.0.1:24224
+        docker run --rm --network $network $image forward-receiver:24224
         $deadline = [DateTime]::UtcNow.AddSeconds(10)
         do {
             $logs = docker logs $name 2>&1
@@ -46,7 +50,7 @@ function Test-MoonForwardReceiver {
         $events
         Write-Output "PASS $Kind delivered and acknowledged all five events"
         if ($Kind -eq 'FluentBit') {
-            $json = '{"id":101}', '{"id":102}' | docker run -i --rm --network "container:$name" --entrypoint moon $image run cmd/moonforward --target native -- 127.0.0.1:24224 moonforward.cli
+            $json = '{"id":101}', '{"id":102}' | docker run -i --rm --network $network --entrypoint moon $image run cmd/moonforward --target native -- forward-receiver:24224 moonforward.cli
             $stats = $json | ConvertFrom-Json
             if ($stats.accepted -ne 2 -or $stats.acknowledged -ne 2 -or $stats.pending -ne 0) {
                 throw "Unexpected CLI delivery totals $json"
@@ -54,7 +58,11 @@ function Test-MoonForwardReceiver {
             Write-Output "PASS JSON Lines CLI $json"
         }
     } finally {
-        docker stop $name | Out-Null
+        try {
+            if ($started) { docker stop $name | Out-Null }
+        } finally {
+            docker network rm $network | Out-Null
+        }
     }
 }
 

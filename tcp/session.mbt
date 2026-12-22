@@ -1,6 +1,6 @@
 ///|
 priv struct Session {
-  peer : @socket.Addr
+  peer : Endpoint
   mut socket : @socket.Tcp?
 }
 
@@ -17,7 +17,7 @@ async fn Session::connect(self : Session) -> @socket.Tcp {
   match self.socket {
     Some(open) => open
     None => {
-      let open = @socket.Tcp::connect(self.peer)
+      let open = self.peer.connect()
       self.socket = Some(open)
       open
     }

@@ -74,7 +74,7 @@ priv struct Queued {
 ///|
 struct Client {
   config : Config
-  peer : @socket.Addr
+  peer : Endpoint
   queue : @deque.Deque[Queued]
   changed : @async.CondVar
   mut queue_bytes : Int32
@@ -106,7 +106,7 @@ pub async fn[R] with_client(config : Config, body : async (Client) -> R) -> R {
   }
   let client : Client = {
     config,
-    peer: @socket.Addr::parse(config.address),
+    peer: Endpoint::parse(config.address),
     queue: @deque.Deque([]),
     changed: @cond_var.Cond(),
     queue_bytes: 0,

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Resolve hostnames and container service names for one-shot and queued delivery. Verify both receiver deployments over Docker DNS.
+
 - Write PackedForward entries directly to the request buffer. Verify bin8, bin16 and bin32 boundaries and reject oversized frames before copying entries.
 
 - Enforce the entry byte budget during encoding and reject records deeper than 128 containers.

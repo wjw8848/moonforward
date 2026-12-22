@@ -31,19 +31,19 @@ pub async fn send(
   let chunk = if ack { Some(new_chunk_id()) } else { None }
   let entries = events.map(@moonforward.EncodedEntry::encode)
   let bytes = @moonforward.encode_entries(tag, entries, mode, chunk?)
-  let peer = @socket.Addr::parse(address)
+  let peer = Endpoint::parse(address)
   transmit(peer, bytes, chunk, timeout_ms)
 }
 
 ///|
 async fn transmit(
-  peer : @socket.Addr,
+  peer : Endpoint,
   bytes : Bytes,
   chunk : String?,
   timeout_ms : Int32,
 ) -> Unit {
   @async.with_timeout(timeout_ms, () => {
-    let conn = @socket.Tcp::connect(peer)
+    let conn = peer.connect()
     defer conn.close()
     conn.write(bytes)
     if chunk is Some(id) {

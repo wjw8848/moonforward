@@ -26,6 +26,10 @@ pub suberror ClientError {
   EventTooLarge
 }
 
+pub suberror EndpointError {
+  InvalidEndpoint(String)
+}
+
 pub suberror SendError {
   MessageNeedsOneEvent
   EmptyBatch

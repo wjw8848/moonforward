@@ -1,5 +1,5 @@
 ///|
-let usage = "Usage: moonforward [--no-ack] [--mode=message|forward|packed] IP:PORT TAG [FILE|-]"
+let usage = "Usage: moonforward [--no-ack] [--mode=message|forward|packed] HOST:PORT TAG [FILE|-]"
 
 ///|
 async fn deliver_input(config : @tcp.Config, input : &@io.Reader) -> Int32 {
@@ -80,6 +80,12 @@ async fn main {
       deliver_input(config, input)
     }
   } catch {
+    @tcp.InvalidEndpoint(address) => {
+      @stdio.stderr.write(
+        "invalid endpoint \{address}; use HOST:PORT or [IPv6]:PORT\n",
+      )
+      2
+    }
     err => {
       @stdio.stderr.write("moonforward: \{err}\n")
       1

@@ -12,7 +12,7 @@ MoonBit Native 的 Fluent Forward v1 日志投递库和 JSON Lines 命令行工�
 pwsh -NoProfile -File integration/verify.ps1 -Receiver Both
 ```
 
-脚本在 Linux 容器中构建、运行测试，并启动 Fluent Bit 4.2.3 和 Fluentd 1.19。两边都要确认三种帧，并输出匹配的五条日志。Fluent Bit 还会接收 CLI 通过标准输入读取的日志。容器监听端口仅用于本次测试。详见[实测记录](integration/result.md)。
+脚本在 Linux 容器中构建、运行测试，并启动 Fluent Bit 4.2.3 和 Fluentd 1.19。发送器通过 Docker 网络中的服务名连接。两个接收端都要确认三种帧，并输出匹配的五条日志。Fluent Bit 还会接收 CLI 通过标准输入读取的日志。容器监听端口仅用于本次测试。详见[实测记录](integration/result.md)。
 
 ## 安装和使用
 
@@ -25,7 +25,7 @@ printf '%s\n' '{"id":1,"status":200}' | moonforward 127.0.0.1:24224 app.requests
 moonforward --mode=forward 127.0.0.1:24224 app.jobs results.jsonl
 ```
 
-CLI 默认启用 ACK 和 PackedForward。输入行必须是 UTF-8 JSON 对象，单行最多 256 KiB。遇到无效行时报告行号，停止读取并尝试投递此前已入队的事件。CLI 用当前系统时间为事件打时间戳，系统时钟精度为毫秒。统计写到 stdout，诊断写到 stderr。统计中 64 位整数使用十进制字符串，以免 JSON 使用者丢失精度。退出码 `0` 为成功，`1` 为连接、投递或关闭失败，`2` 为用法或 JSON Lines 输入错误。
+主分支接受 IPv4 地址、方括号内的 IPv6 地址以及域名或容器服务名，例如 `fluent-bit:24224`。安装已发布的 0.1.0 时请使用示例中的 IP 地址。CLI 默认启用 ACK 和 PackedForward。输入行必须是 UTF-8 JSON 对象，单行最多 256 KiB。遇到无效行时报告行号，停止读取并尝试投递此前已入队的事件。CLI 用当前系统时间为事件打时间戳，系统时钟精度为毫秒。统计写到 stdout，诊断写到 stderr。统计中 64 位整数使用十进制字符串，以免 JSON 使用者丢失精度。退出码 `0` 为成功，`1` 为连接、投递或关闭失败，`2` 为用法或 JSON Lines 输入错误。
 
 ### MoonBit 库
 

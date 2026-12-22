@@ -4,7 +4,7 @@ async fn main {
     [_] => "127.0.0.1:24224"
     [_, address] => address
     _ => {
-      println("Usage: moon run cmd/demo --target native -- [IP:PORT]")
+      println("Usage: moon run cmd/demo --target native -- [HOST:PORT]")
       @env.exit(2)
     }
   }
