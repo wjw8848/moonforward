@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Verify flush boundaries, byte-based batch splitting, ACK connection reuse, and ordering under concurrent producers.
+
 - Parse complete JSON Lines directly from input chunks and buffer only split lines. Verify boundary cases and file-delivery error handling.
 
 - Use compact MessagePack integer encodings and verify signed 64-bit bounds through Fluent Bit.
