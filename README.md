@@ -34,7 +34,7 @@ pwsh -NoProfile -File integration/latency.ps1 -Samples 500
 
 ## 安装和使用
 
-需要 MoonBit Native 工具链。Linux 容器是已验证的环境。Windows 默认 MinGW 不支持本项目采用的异步依赖，建议使用 Linux 容器。使用较新的 GCC 时如果遇到 `posix_spawn_file_actions_addchdir_np` 未声明，参考 [Dockerfile 中的编译器配置](integration/Dockerfile)。
+需要 MoonBit Native 工具链。Linux 容器是已验证的环境。Windows 原生构建已用 MSVC 14.44 与 Windows SDK 10.0.26100 验证。请从 Visual Studio 的 x64 Native Tools 命令行执行；MinGW 不支持本项目采用的异步依赖。使用较新的 GCC 时如果遇到 `posix_spawn_file_actions_addchdir_np` 未声明，参考 [Dockerfile 中的编译器配置](integration/Dockerfile)。
 
 ```sh
 moon add wjw8848/moonforward@0.1.0
