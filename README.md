@@ -2,17 +2,33 @@
 
 MoonBit Native 的 Fluent Forward v1 日志投递库和 JSON Lines 命令行工具。适合把 Web 请求日志、批处理结果和运维事件送入可信网络内已有的 Fluent Bit 或 Fluentd。
 
-## 验收与复现
+默认启用 ACK。接收端收到日志后，如果 ACK 在途中丢失，客户端重试可能产生重复记录。ACK 只表示接收端确认，不能证明日志已持久化。队列保存在内存中，重试次数有限。详见[投递语义与失败计数](docs/delivery.md)。
 
-可从 [最新 CI](https://github.com/wjw8848/moonforward/actions/workflows/check.yml)、[0.1.0 发布版](https://github.com/wjw8848/moonforward/releases/tag/v0.1.0)和[投递语义](docs/delivery.md)核对当前主分支与发布状态。
+| 版本 | 如何使用 | 功能范围 |
+| --- | --- | --- |
+| [Mooncakes 0.1.0](https://github.com/wjw8848/moonforward/releases/tag/v0.1.0) | 按下方命令安装，使用 IP 地址 | 三种帧、EventTime、TCP 批量投递、ACK、重试、库端背压、JSON Lines CLI |
+| [main](CHANGELOG.md) | 克隆源码运行 | 另支持域名、CLI 批次和背压参数、Ctrl+C 排空、队列及在途峰值统计 |
 
-安装 Docker（Linux 容器）和 PowerShell 7，在仓库根目录执行：
+## 快速复现
+
+准备 Git、Docker（Linux 容器）和 PowerShell 7.4 或更高版本。首次构建需要联网下载镜像、MoonBit 工具链和依赖。脚本会启动并清理自己的接收端，无需在宿主机安装 MoonBit 或配置 Fluent Bit。
 
 ```powershell
+git clone https://github.com/wjw8848/moonforward.git
+cd moonforward
 pwsh -NoProfile -File integration/verify.ps1 -Receiver Both
 ```
 
-脚本在 Linux 容器中构建、运行测试，并启动 Fluent Bit 4.2.3 和 Fluentd 1.19。发送器通过 Docker 网络中的服务名连接。两个接收端都要确认三种帧，并输出匹配的五条日志。Fluent Bit 还会接收 CLI 通过标准输入读取的日志。容器监听端口仅用于本次测试。追加 `-IncludeIPv6` 可在启用 IPv6 的独立 Docker 网络中检查方括号地址下的三种帧和 CLI 投递。详见[实测记录](integration/result.md)。
+脚本构建并测试 Native 程序，通过 Docker 服务名连接 Fluent Bit 4.2.3 和 Fluentd 1.19。每个接收端都要返回 Message、Forward、PackedForward 三帧的 ACK，脚本还会核对接收端输出的日志字段和纳秒时间戳。成功时退出码为 0，输出中包含以下两行。
+
+```text
+PASS FluentBit delivered and acknowledged all five events
+PASS Fluentd delivered and acknowledged all five events
+```
+
+追加 `-IncludeIPv6` 可在独立网络中检查 IPv6 投递。也可直接查看 [GitHub Actions 运行日志](https://github.com/wjw8848/moonforward/actions/workflows/check.yml)和[实测记录](integration/result.md)。
+
+### 故障恢复与性能复现
 
 主分支可以单独复现接收端中断。脚本只启动和重启它自己创建的 Fluent Bit 容器。首条日志确认后停止接收端，保持发送客户端运行，填满两条的队列并确认第三条入队请求被拒绝，再重启接收端核对未发送的两条日志。
 
@@ -37,9 +53,13 @@ pwsh -NoProfile -File integration/latency.ps1 -Samples 500
 需要 MoonBit Native 工具链。Linux 容器是已验证的环境。Windows 原生构建已用 MSVC 14.44 与 Windows SDK 10.0.26100 验证。请从 Visual Studio 的 x64 Native Tools 命令行执行；MinGW 不支持本项目采用的异步依赖。使用较新的 GCC 时如果遇到 `posix_spawn_file_actions_addchdir_np` 未声明，参考 [Dockerfile 中的编译器配置](integration/Dockerfile)。
 
 ```sh
+# 在已有 MoonBit 模块中引入库
 moon add wjw8848/moonforward@0.1.0
+
+# 单独安装 CLI，以下示例使用 POSIX shell，需先在本机开启 Forward 输入
 moon install wjw8848/moonforward/cmd/moonforward@0.1.0
 printf '%s\n' '{"id":1,"status":200}' | moonforward 127.0.0.1:24224 app.requests
+printf '%s\n' '{"id":2}' '{"id":3}' > results.jsonl
 moonforward --mode=forward 127.0.0.1:24224 app.jobs results.jsonl
 ```
 

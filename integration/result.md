@@ -1,5 +1,15 @@
 # 投递与验收验证
 
+## 2026-12-24 Windows 全新克隆复测
+
+启用 Git 的 `core.autocrlf=true`，从提交 `9458353` 全新克隆，在 PowerShell 7.7 和 Docker Desktop 的 Linux 容器中运行。仓库通过 `.gitattributes` 保留脚本中的 LF，避免内嵌的 Linux 命令读到额外的回车符。
+
+- `verify.ps1 -Receiver Both` 通过 44 项 Native 测试。Fluent Bit 和 Fluentd 各确认 5 条，CLI 文件输入、背压和中断场景均通过。
+- `consumer.ps1 -SkipBuild` 分别从 Mooncakes 0.1.0 和本地源码构建独立示例。Fluent Bit 收到 6 条，字段和时间戳全部匹配。
+- `recovery.ps1 -SkipBuild` 重启接收端后确认 ID 1、2、3，拒绝 ID 4，待处理为 0。
+
+## 2026-12-22 初次双接收端验证
+
 2026-12-22 在 Linux 容器中验证，使用 MoonBit Native 0.1.20261207、moonbitlang/async 0.22.4、Fluent Bit 4.2.3 和 Fluentd 1.19。Native 静态检查、构建和 18 项测试均通过。
 
 ```powershell
@@ -93,7 +103,7 @@ CLI 通过标准输入读取两条日志，确认 2 条，关闭后待处理数�
 
 ## 2026-12-24 Windows 原生验证
 
-在 Windows x64 使用 MSVC 14.44.35207、Windows SDK 10.0.26100.0 和 MoonBit 0.1.20261126 构建。原生静态检查及 44 项测试通过，CLI 实际运行并向通过本机端口访问的 Fluent Bit 4.2.3 投递 2 条记录，接收端核对 ID 为 601、602，发送端确认 2 条，待处理为 0。异步依赖编译时报告一条 EINVAL 宏重定义警告。Windows 原生的中断退出行为本次未测。
+在 Windows x64 使用 MSVC 14.44.35207、Windows SDK 10.0.26100.0 和 MoonBit 0.1.20261126 构建。原生静态检查及 44 项测试通过，CLI 实际运行并向通过本机端口访问的 Fluent Bit 4.2.3 投递 2 条记录，接收端核对 ID 为 601、602，发送端确认 2 条，待处理为 0。异步依赖编译时报告一条 EINVAL 宏重定义警告。中断退出行为见下节。
 
 ## Windows 原生 Ctrl+C
 
