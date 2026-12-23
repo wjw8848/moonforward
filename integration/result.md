@@ -94,3 +94,7 @@ CLI 通过标准输入读取两条日志，确认 2 条，关闭后待处理数�
 ## 2026-12-24 Windows 原生验证
 
 在 Windows x64 使用 MSVC 14.44.35207、Windows SDK 10.0.26100.0 和 MoonBit 0.1.20261126 构建。原生静态检查及 44 项测试通过，CLI 实际运行并向通过本机端口访问的 Fluent Bit 4.2.3 投递 2 条记录，接收端核对 ID 为 601、602，发送端确认 2 条，待处理为 0。异步依赖编译时报告一条 EINVAL 宏重定义警告。Windows 原生的中断退出行为本次未测。
+
+## Windows 原生 Ctrl+C
+
+在 x64 Native Tools 命令行运行 `pwsh -NoProfile -File integration/windows-interrupt.ps1`。验证脚本在独立 Windows 控制台中运行原生 CLI，保持标准输入打开，收到两条已发送记录后发送真正的 Ctrl+C 控制事件。接收端可用时，第三条待发日志在退出前获得 ACK，统计为确认 3 条、待处理 0 条。人为暂停接收端后，350 ms 的关闭期限触发，统计为确认 2 条、待处理 1 条。两种情况均使用 Windows 中断退出状态 0xC000013A。

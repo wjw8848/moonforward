@@ -59,7 +59,7 @@ moon run cmd/moonforward --target native -- \
 
 队列满时，CLI 默认 `--backpressure=wait`，有空位后才继续读入。`reject` 跳过无法入队的新记录，`drop-oldest` 淘汰最旧的待发记录。后两种策略继续读取其余输入，出现拒绝或淘汰时在统计中计数，并返回退出码 1。
 
-主分支 CLI 在 Linux 上按 Ctrl+C 会停止读入，并按 `--close-timeout-ms` 尝试排空已接纳日志。结束前会输出统计。用 Docker 运行 CLI 时建议添加 `--init`，以保留正常的中断退出状态。
+主分支 CLI 在 Linux 和 Windows 上按 Ctrl+C 会停止读入，并按 `--close-timeout-ms` 尝试排空已接纳日志。结束前会输出统计。在 Linux 容器中运行 CLI 时建议添加 `--init`，以保留正常的中断退出状态。Windows 可从 x64 Native Tools 命令行运行 `pwsh -NoProfile -File integration/windows-interrupt.ps1` 复现两种中断场景，需要 Python 3 和 Docker 的 Linux 容器模式。
 
 ### MoonBit 库
 

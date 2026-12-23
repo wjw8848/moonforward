@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Verify Windows native Ctrl+C with a private console, including drain completion and deadline expiry against Fluent Bit.
+
 - Verify flush boundaries, byte-based batch splitting, ACK connection reuse, and ordering under concurrent producers.
 
 - Parse complete JSON Lines directly from input chunks and buffer only split lines. Verify boundary cases and file-delivery error handling.
