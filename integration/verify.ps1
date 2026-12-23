@@ -1,6 +1,7 @@
 param(
     [ValidateSet('FluentBit', 'Fluentd', 'Both')]
-    [string] $Receiver = 'FluentBit'
+    [string] $Receiver = 'FluentBit',
+    [switch] $IncludeIPv6
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -136,17 +137,27 @@ function Test-MoonForwardQueueOverflow {
 }
 
 function Test-MoonForwardReceiver {
-    param([string] $Kind, [string] $ReceiverImage, [string] $Config, [string] $ContainerConfig, [string[]] $Arguments)
+    param([string] $Kind, [string] $ReceiverImage, [string] $Config, [string] $ContainerConfig, [string[]] $Arguments, [switch] $IPv6)
     $name = "moonforward-smoke-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
     $configPath = Join-Path $PSScriptRoot $Config
     $network = "$name-network"
     $started = $false
-    docker network create $network | Out-Null
+    if ($IPv6) {
+        docker network create --ipv6 $network | Out-Null
+    } else {
+        docker network create $network | Out-Null
+    }
     try {
         docker run --rm -d --name $name --network $network --network-alias forward-receiver --mount "type=bind,source=$configPath,target=$ContainerConfig,readonly" $ReceiverImage @Arguments | Out-Null
         $started = $true
         Start-Sleep -Seconds 3
-        docker run --rm --network $network $image forward-receiver:24224
+        $target = 'forward-receiver:24224'
+        if ($IPv6) {
+            $literal = (docker inspect --format '{{range .NetworkSettings.Networks}}{{.GlobalIPv6Address}}{{end}}' $name).Trim()
+            if (!$literal) { throw 'The receiver did not obtain an IPv6 address.' }
+            $target = "[${literal}]:24224"
+        }
+        docker run --rm --network $network $image $target
         $deadline = [DateTime]::UtcNow.AddSeconds(10)
         do {
             $logs = docker logs $name 2>&1
@@ -159,9 +170,9 @@ function Test-MoonForwardReceiver {
         }
         $events
         Write-Output "PASS $Kind delivered and acknowledged all five events"
-        if ($Kind -eq 'FluentBit') {
+        if ($Kind -in @('FluentBit', 'FluentBitIPv6')) {
             $cli = '/work/_build/native/debug/build/cmd/moonforward/moonforward.exe'
-            $json = '{"id":101}', '{"id":102}' | docker run -i --rm --network $network --entrypoint $cli $image --batch-events=1 --batch-bytes=128 --queue-events=1 --queue-bytes=256 --flush-ms=0 --timeout-ms=2000 --retries=0 --close-timeout-ms=5000 forward-receiver:24224 moonforward.cli
+            $json = '{"id":101}', '{"id":102}' | docker run -i --rm --network $network --entrypoint $cli $image --batch-events=1 --batch-bytes=128 --queue-events=1 --queue-bytes=256 --flush-ms=0 --timeout-ms=2000 --retries=0 --close-timeout-ms=5000 $target moonforward.cli
             $stats = $json | ConvertFrom-Json
             if ($stats.accepted -ne 2 -or $stats.acknowledged -ne 2 -or $stats.pending -ne 0) {
                 throw "Unexpected CLI delivery totals $json"
@@ -177,7 +188,8 @@ function Test-MoonForwardReceiver {
                 Start-Sleep -Milliseconds 200
             } while ([DateTime]::UtcNow -lt $deadline)
             if (($cliIds -join ',') -ne '101,102') { throw "Unexpected CLI event IDs $cliIds" }
-            Write-Output "PASS JSON Lines CLI $json"
+            Write-Output "PASS $Kind JSON Lines CLI $json"
+            if ($IPv6) { return }
 
             $invalid = & {
                 $PSNativeCommandUseErrorActionPreference = $false
@@ -207,4 +219,8 @@ if ($Receiver -in @('FluentBit', 'Both')) {
 }
 if ($Receiver -in @('Fluentd', 'Both')) {
     Test-MoonForwardReceiver 'Fluentd' 'fluent/fluentd:v1.19-debian-1' 'fluentd.conf' '/fluentd/etc/fluent.conf' @()
+}
+
+if ($IncludeIPv6) {
+    Test-MoonForwardReceiver 'FluentBitIPv6' 'fluent/fluent-bit:4.2.3' 'fluent-bit-ipv6.conf' '/fluent-bit/etc/moonforward.conf' @('-c', '/fluent-bit/etc/moonforward.conf') -IPv6
 }

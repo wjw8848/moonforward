@@ -10,20 +10,11 @@ priv enum Endpoint {
 }
 
 ///|
-fn Endpoint::parse(address : String) -> Endpoint raise EndpointError {
-  if address.has_prefix("[") {
-    let addr = @socket.Addr::parse(address) catch {
-      _ => raise InvalidEndpoint(address)
-    }
-    if addr.port() == 0 {
-      raise InvalidEndpoint(address)
-    }
-    return Numeric(addr)
-  }
-  guard address.split_once(":") is Some((host, port_text)) else {
-    raise InvalidEndpoint(address)
-  }
-  if host.is_empty() || host.length() > 254 || port_text.length() > 5 {
+fn parse_endpoint_port(
+  address : String,
+  port_text : StringView,
+) -> Int32 raise EndpointError {
+  if port_text.is_empty() || port_text.length() > 5 {
     raise InvalidEndpoint(address)
   }
   for c in port_text {
@@ -37,6 +28,28 @@ fn Endpoint::parse(address : String) -> Endpoint raise EndpointError {
   if port < 1 || port > 65535 {
     raise InvalidEndpoint(address)
   }
+  port
+}
+
+///|
+fn Endpoint::parse(address : String) -> Endpoint raise EndpointError {
+  if address.has_prefix("[") {
+    guard address.split_once("]:") is Some((_, port_text)) else {
+      raise InvalidEndpoint(address)
+    }
+    ignore(parse_endpoint_port(address, port_text))
+    let addr = @socket.Addr::parse(address) catch {
+      _ => raise InvalidEndpoint(address)
+    }
+    return Numeric(addr)
+  }
+  guard address.split_once(":") is Some((host, port_text)) else {
+    raise InvalidEndpoint(address)
+  }
+  if host.is_empty() || host.length() > 254 {
+    raise InvalidEndpoint(address)
+  }
+  let port = parse_endpoint_port(address, port_text)
   let mut numeric = true
   for c in host {
     if c is ('0'..<='9') || c == '.' {

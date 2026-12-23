@@ -15,7 +15,8 @@ test "malformed targets are rejected before network I/O" {
     target in [
       "localhost", ":24224", "logs:", "localhost:0", "localhost:+1", "localhost:65536",
       "localhost:80:90", "localhost: 24224", "http://logs:80", "999.0.0.1:24224",
-      "[::1]", "[::1]:0", "::1:24224", "a..b:24224",
+      "[::1]", "[::1]:0", "[::1]:-1", "[::1]:+42", "[::1]:65536", "[::1]: 24224",
+      "[::1]:24224:9", "::1:24224", "a..b:24224",
     ] {
     let result = Ok(Endpoint::parse(target)) catch { err => Err(err) }
     assert_true(result is Err(InvalidEndpoint(_)))

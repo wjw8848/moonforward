@@ -64,3 +64,7 @@ CLI 通过标准输入读取两条日志，确认 2 条，关闭后待处理数�
 ## CLI 队列满策略
 
 在 `integration/verify.ps1` 中把待发队列设为 1 条，保持 60 秒合批等待窗口并输入 ID 401、402、403。配置 `reject` 时，Fluent Bit 只收到 ID 401，统计拒绝 2 条。配置 `drop-oldest` 时，Fluent Bit 只收到 ID 403，统计淘汰 2 条。两次均确认 1 条、待处理为 0，并以状态 1 退出。测试保留了 `wait` 模式用同样大小的队列完整发送的场景。
+
+## IPv6 端到端
+
+运行 `pwsh -NoProfile -File integration/verify.ps1 -Receiver Both -IncludeIPv6`。IPv6 子场景让发送端与 Fluent Bit 4.2.3 运行在不同容器，通过独立 Docker 网络通信。脚本从接收端获取实际 IPv6 地址，使用 `[IPv6]:24224` 连接。库的三种帧共确认 5 条，接收端核对标签、消息字段及纳秒时间戳。CLI 同样通过该地址确认 2 条 JSON Lines 记录，Fluent Bit 输出的 ID 为 101、102。
