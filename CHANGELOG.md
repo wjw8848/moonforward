@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use compact MessagePack integer encodings and verify signed 64-bit bounds through Fluent Bit.
+
 - Report peak queued and in-flight event counts and encoded bytes. Check the reported capacity during restart and sustained-delivery tests.
 
 - Verify library and CLI delivery over an isolated IPv6 Docker network and apply consistent port validation to bracketed addresses.

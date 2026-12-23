@@ -31,8 +31,8 @@ function Wait-MoonForwardEventIds {
     $deadline = [DateTime]::UtcNow.AddSeconds(12)
     do {
         $eventIds = @(docker logs $ReceiverName 2>&1 | ForEach-Object {
-            if ("$_" -match ('^\[\d+\] ' + [regex]::Escape($Tag) + ': .*"id"=>(\d+)\}\]$')) {
-                [int] $Matches[1]
+            if ("$_" -match ('^\[\d+\] ' + [regex]::Escape($Tag) + ': .*"id"=>(-?\d+)\}\]$')) {
+                [long] $Matches[1]
             }
         })
         if ($eventIds.Count -ge $Count) { return $eventIds }
@@ -203,6 +203,14 @@ function Test-MoonForwardReceiver {
             Test-MoonForwardInterrupt $network $name $cli
             Test-MoonForwardInterrupt $network $name $cli -DrainTimeout
             Test-MoonForwardQueueOverflow $network $name $cli
+            $integerInput = @('{"id":-9223372036854775808}', '{"id":-32769}', '{"id":4294967295}', '{"id":9223372036854775807}')
+            $integerStats = $integerInput | docker run -i --rm --network $network --entrypoint $cli $image forward-receiver:24224 moonforward.integer | ConvertFrom-Json
+            $integerIds = @(Wait-MoonForwardEventIds $name 'moonforward.integer' 4)
+            if ($integerStats.acknowledged -ne 4 -or
+                ($integerIds -join ',') -ne '-9223372036854775808,-32769,4294967295,9223372036854775807') {
+                throw "Integer values changed at the receiver: $integerIds"
+            }
+            Write-Output 'PASS signed 64-bit endpoints and compact integer values survived CLI delivery'
         }
     } finally {
         try {
