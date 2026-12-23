@@ -26,6 +26,12 @@ pwsh -NoProfile -File integration/recovery.ps1
 pwsh -NoProfile -File integration/soak.ps1 -Rounds 120 -EventsPerRound 1000
 ```
 
+ACK 延迟测试用单调时钟统计从入队到一批日志全部收到 ACK 的时间，并输出 P50、P95 和 P99，单位为微秒。逐条 Message 与 64 条 PackedForward 各自统计；计时不包含 Docker 启动、接收端持久化或后端查询。
+
+```powershell
+pwsh -NoProfile -File integration/latency.ps1 -Samples 500
+```
+
 ## 安装和使用
 
 需要 MoonBit Native 工具链。Linux 容器是已验证的环境。Windows 默认 MinGW 不支持本项目采用的异步依赖，建议使用 Linux 容器。使用较新的 GCC 时如果遇到 `posix_spawn_file_actions_addchdir_np` 未声明，参考 [Dockerfile 中的编译器配置](integration/Dockerfile)。

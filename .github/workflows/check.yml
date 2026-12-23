@@ -28,5 +28,8 @@ jobs:
       - name: Verify an independent MoonBit consumer against Mooncakes and local source
         shell: pwsh
         run: ./integration/consumer.ps1 -SkipBuild
+      - name: Exercise the ACK latency measurement
+        shell: pwsh
+        run: ./integration/latency.ps1 -Samples 20 -SkipBuild
       - name: Check formatting
         run: docker run --rm --entrypoint moon moonforward-smoke:local fmt --check

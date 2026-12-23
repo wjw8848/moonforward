@@ -6,6 +6,10 @@ async fn main {
       run_recovery_demo(address)
       return
     }
+    [_, "--latency", address, mode, samples] => {
+      run_latency_demo(address, mode, samples)
+      return
+    }
     [_, address] => address
     _ => {
       println("Usage: moon run cmd/demo --target native -- [HOST:PORT]")

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Measure per-batch ACK latency with a monotonic clock and report P50, P95 and P99 for both single-event and packed frames.
+
 - Add a standalone MoonBit request logging example and test it as an external consumer of both the registry package and source.
 
 - Exercise multiple input bursts through one CLI process with exact receiver-side ID verification and RSS samples.

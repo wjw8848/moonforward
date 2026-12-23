@@ -2,6 +2,8 @@ import {
   "wjw8848/moonforward",
   "wjw8848/moonforward/tcp",
   "moonbitlang/core/env",
+  "moonbitlang/core/bench",
+  "moonbitlang/core/string",
   "moonbitlang/core/json",
   "moonbitlang/async",
   "moonbitlang/async/stdio",

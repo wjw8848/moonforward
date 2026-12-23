@@ -4,6 +4,8 @@ package "wjw8848/moonforward/cmd/demo"
 // Values
 
 // Errors
+type LatencyError
+
 type RecoveryDemoError
 
 // Types and methods
