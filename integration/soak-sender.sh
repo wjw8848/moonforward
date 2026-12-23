@@ -4,6 +4,10 @@ set -eu
 rounds=$1
 per_round=$2
 pause=$3
+queue_events=$4
+queue_bytes=$5
+batch_events=$6
+batch_bytes=$7
 tmp=$(mktemp -d)
 mkfifo "$tmp/input"
 
@@ -25,7 +29,8 @@ mkfifo "$tmp/input"
 producer=$!
 
 /work/_build/native/debug/build/cmd/moonforward/moonforward.exe \
-  --mode=packed --batch-events=128 --queue-events=512 \
+  --mode=packed --batch-events="$batch_events" --queue-events="$queue_events" \
+  --batch-bytes="$batch_bytes" --queue-bytes="$queue_bytes" \
   forward-receiver:24224 moonforward.soak < "$tmp/input" > "$tmp/stats" &
 sender=$!
 

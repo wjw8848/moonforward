@@ -68,3 +68,9 @@ CLI 通过标准输入读取两条日志，确认 2 条，关闭后待处理数�
 ## IPv6 端到端
 
 运行 `pwsh -NoProfile -File integration/verify.ps1 -Receiver Both -IncludeIPv6`。IPv6 子场景让发送端与 Fluent Bit 4.2.3 运行在不同容器，通过独立 Docker 网络通信。脚本从接收端获取实际 IPv6 地址，使用 `[IPv6]:24224` 连接。库的三种帧共确认 5 条，接收端核对标签、消息字段及纳秒时间戳。CLI 同样通过该地址确认 2 条 JSON Lines 记录，Fluent Bit 输出的 ID 为 101、102。
+
+## 队列峰值验证
+
+运行 `pwsh -NoProfile -File integration/soak.ps1 -Rounds 40 -EventsPerRound 1000`。Fluent Bit 在约 40 秒内收到 40,000 条唯一记录，无缺失、重复或重试。实际待发队列峰值为 512 条、18,944 字节，配置上限为 512 条、32 KiB。在途批次峰值为 128 条、4,736 字节，配置上限为 128 条、8 KiB。字节数只计算编码后的事件。
+
+重启恢复场景还核对了待发队列峰值为 2 条、在途峰值为 1 条，和该场景的配置一致。

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Report peak queued and in-flight event counts and encoded bytes. Check the reported capacity during restart and sustained-delivery tests.
+
 - Verify library and CLI delivery over an isolated IPv6 Docker network and apply consistent port validation to bracketed addresses.
 
 - Expose waiting, rejection and oldest-event eviction through the CLI with overflow statistics and a nonzero exit status.

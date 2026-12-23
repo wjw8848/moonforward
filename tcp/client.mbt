@@ -61,6 +61,10 @@ pub struct Stats {
   rejected : Int64
   retries : Int64
   pending : Int32
+  peak_queued_events : Int32
+  peak_queued_bytes : Int32
+  peak_in_flight_events : Int32
+  peak_in_flight_bytes : Int32
   last_error : String?
 }
 
@@ -125,6 +129,10 @@ pub async fn[R] with_client(config : Config, body : async (Client) -> R) -> R {
       rejected: 0L,
       retries: 0L,
       pending: 0,
+      peak_queued_events: 0,
+      peak_queued_bytes: 0,
+      peak_in_flight_events: 0,
+      peak_in_flight_bytes: 0,
       last_error: None,
     },
   }
@@ -181,8 +189,19 @@ pub async fn Client::enqueue(self : Client, event : @moonforward.Event) -> Unit 
   }
   let seq = self.stats.accepted + 1L
   self.queue.push_back({ seq, entry, queued_at: @async.now(), })
-  self.stats = { ..self.stats, accepted: seq, }
   self.queue_bytes += size
+  self.stats = {
+    ..self.stats,
+    accepted: seq,
+    peak_queued_events: @cmp.maximum(
+      self.stats.peak_queued_events,
+      self.queue.length(),
+    ),
+    peak_queued_bytes: @cmp.maximum(
+      self.stats.peak_queued_bytes,
+      self.queue_bytes,
+    ),
+  }
   self.changed.broadcast()
 }
 
@@ -278,6 +297,17 @@ async fn Client::run(self : Client) -> Unit {
         }
         self.first_in_flight = Some(first.seq)
         self.in_flight = entries.length()
+        self.stats = {
+          ..self.stats,
+          peak_in_flight_events: @cmp.maximum(
+            self.stats.peak_in_flight_events,
+            self.in_flight,
+          ),
+          peak_in_flight_bytes: @cmp.maximum(
+            self.stats.peak_in_flight_bytes,
+            self.config.max_batch_bytes - remaining,
+          ),
+        }
         self.changed.broadcast()
         self.deliver(connection, entries)
         self.first_in_flight = None

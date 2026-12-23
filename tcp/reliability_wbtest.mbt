@@ -103,7 +103,16 @@ async test "byte limit rejects another event below the item limit" {
     assert_true(oversized is Err(EventTooLarge))
     assert_eq(client.stats().accepted, 1L)
     assert_eq(client.stats().rejected, 2L)
-    assert_eq(client.stats().pending, 1)
+    let queued = client.stats()
+    assert_eq(queued.pending, 1)
+    assert_eq(queued.peak_queued_events, 1)
+    assert_eq(queued.peak_queued_bytes, size)
+    assert_eq(queued.peak_in_flight_events, 0)
+    assert_eq(queued.peak_in_flight_bytes, 0)
+    let settled = client.close()
+    assert_eq(settled.pending, 0)
+    assert_eq(settled.peak_in_flight_events, 1)
+    assert_eq(settled.peak_in_flight_bytes, size)
   })
 }
 

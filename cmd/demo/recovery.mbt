@@ -53,7 +53,9 @@ async fn run_recovery_demo(address : String) -> Unit {
       stats.pending != 0 ||
       stats.failed != 0L ||
       stats.uncertain != 0L ||
-      stats.dropped != 0L {
+      stats.dropped != 0L ||
+      stats.peak_queued_events != 2 ||
+      stats.peak_in_flight_events != 1 {
       raise UnexpectedDeliveryTotals
     }
   })

@@ -77,6 +77,10 @@ pub struct Stats {
   rejected : Int64
   retries : Int64
   pending : Int32
+  peak_queued_events : Int32
+  peak_queued_bytes : Int32
+  peak_in_flight_events : Int32
+  peak_in_flight_bytes : Int32
   last_error : String?
 }
 

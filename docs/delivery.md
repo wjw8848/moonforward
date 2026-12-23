@@ -13,8 +13,10 @@
 | rejected | 因队列已满或单条编码超限被拒绝 |
 | pending | 仍在队列及发送任务中的事件 |
 | retries | 实际安排的批次重试次数 |
+| peak_queued_events / peak_queued_bytes | 等待发送队列实际达到的最大条数和编码后字节数 |
+| peak_in_flight_events / peak_in_flight_bytes | 单个在途批次实际达到的最大条数和编码后字节数 |
 
-正常排空后，`accepted = acknowledged + written + failed + uncertain + dropped`。ACK 不表示最终存储成功。如果接收端收到了日志但 ACK 丢失，重试可能造成重复。客户端使用有限重试和内存队列，进程被强制终止时队列可能丢失。
+峰值在一个客户端生命周期内累计，按编码后的事件计量，不包含标签、帧头、TCP 缓冲或进程的其他内存用量。正常排空后，`accepted = acknowledged + written + failed + uncertain + dropped`。ACK 不表示最终存储成功。如果接收端收到了日志但 ACK 丢失，重试可能造成重复。客户端使用有限重试和内存队列，进程被强制终止时队列可能丢失。
 
 ## 背压和关闭
 

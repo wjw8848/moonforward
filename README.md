@@ -20,7 +20,7 @@ pwsh -NoProfile -File integration/verify.ps1 -Receiver Both
 pwsh -NoProfile -File integration/recovery.ps1
 ```
 
-使用以下命令可让同一个 CLI 进程分轮发送日志。脚本会统计 Linux 发送进程的 RSS 样本，并从 Fluent Bit 的输出逐个核对事件 ID。
+使用以下命令可让同一个 CLI 进程分轮发送日志。脚本从 Fluent Bit 的输出逐个核对事件 ID，检查队列和在途批次的峰值是否在配置上限内，并采集 Linux 发送进程的 RSS 样本。
 
 ```powershell
 pwsh -NoProfile -File integration/soak.ps1 -Rounds 120 -EventsPerRound 1000
