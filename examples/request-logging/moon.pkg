@@ -1,0 +1,9 @@
+import {
+  "wjw8848/moonforward",
+  "wjw8848/moonforward/tcp",
+  "moonbitlang/core/env",
+}
+
+supported_targets = "+native"
+
+pkgtype(kind: "executable")

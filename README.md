@@ -55,6 +55,8 @@ moon run cmd/moonforward --target native -- \
 
 ### MoonBit 库
 
+[请求日志示例](examples/request-logging/)是一个独立 MoonBit 项目。运行 `pwsh -NoProfile -File integration/consumer.ps1`，可以分别用 Mooncakes 发布包和当前仓库源码编译示例，并从 Fluent Bit 核对实际接收的请求日志。
+
 在调用方的包中导入 `wjw8848/moonforward` 和 `wjw8848/moonforward/tcp`：
 
 ```moonbit

@@ -25,5 +25,8 @@ jobs:
       - name: Verify sustained delivery and collect sender RSS
         shell: pwsh
         run: ./integration/soak.ps1 -Rounds 4 -EventsPerRound 64 -SkipBuild
+      - name: Verify an independent MoonBit consumer against Mooncakes and local source
+        shell: pwsh
+        run: ./integration/consumer.ps1 -SkipBuild
       - name: Check formatting
         run: docker run --rm --entrypoint moon moonforward-smoke:local fmt --check

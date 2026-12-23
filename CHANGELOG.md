@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a standalone MoonBit request logging example and test it as an external consumer of both the registry package and source.
+
 - Exercise multiple input bursts through one CLI process with exact receiver-side ID verification and RSS samples.
 
 - Drain accepted CLI events on interruption, report unfinished work at the deadline, and exercise SIGINT with a live receiver.

@@ -45,3 +45,7 @@ CLI 通过标准输入读取两条日志，确认 2 条，关闭后待处理数�
 运行 `pwsh -NoProfile -File integration/soak.ps1 -Rounds 120 -EventsPerRound 1000`。同一个 Linux Native CLI 进程每轮读取 1000 条 JSON Lines，轮间间隔 1 秒，启用 ACK 和 PackedForward。总用时 120.16 秒，Fluent Bit 4.2.3 收到 120,000 条带唯一 ID 的日志。发送端确认 120,000 条，无失败、重试或未完成事件。
 
 每约 200 ms 读取发送进程的 `/proc/<pid>/status` 中的 `VmRSS`，共 589 个样本。启动阶段首样本为 256 KiB，第 10 个样本、采样峰值和末样本均为 3328 KiB。这是在单台机器上的短时样本，且只反映发送进程，未测 24 小时运行或整个容器的峰值。
+
+## 独立 MoonBit 调用方验证
+
+运行 `pwsh -NoProfile -File integration/consumer.ps1`。同一个请求日志示例在独立目录各构建运行一次，分别使用 Mooncakes 的 `wjw8848/moonforward@0.1.0` 和通过 `moon.work` 引入的当前源码。两次都收到 3 个事件的 ACK，且 Fluent Bit 对 6 条接收记录的标签、请求 ID、路径、状态码和纳秒时间戳逐项核对通过。
