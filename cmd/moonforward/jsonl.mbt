@@ -67,6 +67,8 @@ async fn enqueue_line(
     Seconds((now / 1000UL).reinterpret_as_int64())
   }
   client.enqueue({ time: timestamp, record, }) catch {
+    // The client has counted this rejected record. Continue reading input.
+    @tcp.QueueFull => ()
     err => raise InvalidLine(line, err.to_string())
   }
 }

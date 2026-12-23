@@ -13,10 +13,16 @@ RUN printf '%s\n' '#!/bin/sh' 'for arg do' \
     && ln -s /usr/bin/ar /usr/local/bin/ar
 
 WORKDIR /work
-COPY moon.mod moon.pkg *.mbt ./
+COPY moon.mod ./
+# Keep registry metadata cached across source edits. Limit retries on cold builds.
+RUN for attempt in 1 2 3; do \
+      if moon update; then exit 0; fi; \
+      if [ "$attempt" -lt 3 ]; then sleep 2; fi; \
+    done; exit 1
+COPY moon.pkg *.mbt ./
 COPY tcp/ tcp/
 COPY cmd/demo/ cmd/demo/
 COPY cmd/moonforward/ cmd/moonforward/
-RUN moon update && moon check --target native --deny-warn && moon test --target native \
+RUN moon check --target native --deny-warn && moon test --target native \
     && moon build --target native cmd/demo cmd/moonforward
 ENTRYPOINT ["moon", "run", "cmd/demo", "--target", "native", "--"]

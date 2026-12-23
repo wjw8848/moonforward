@@ -50,6 +50,11 @@ async fn deliver_input(
         raise err
       }
     }
+    if stats.rejected > 0L || stats.dropped > 0L {
+      @stdio.stderr.write(
+        "queue overflow: \{stats.rejected} rejected, \{stats.dropped} dropped\n",
+      )
+    }
     @stdio.stdout.write(@json.to_json(stats).stringify() + "\n")
     if input_status is InvalidInput {
       2

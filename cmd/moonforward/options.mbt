@@ -7,6 +7,8 @@ let usage : String =
   #|   --no-ack                       Report local writes without waiting for an ACK.
   #|   --batch-events=N               Maximum entries per batch.
   #|   --batch-bytes=N                Maximum encoded entry bytes per batch.
+  #|   --backpressure=wait|reject|drop-oldest
+  #|                                  Action when the queue is full (default: wait).
   #|   --queue-events=N               Maximum entries waiting in the queue.
   #|   --queue-bytes=N                Maximum encoded entry bytes waiting in the queue.
   #|   --flush-ms=N                   Send a partial batch after N ms (0 sends immediately).
@@ -62,6 +64,18 @@ fn apply_option(
         _ => raise UsageError("--mode requires message, forward, or packed")
       }
       { ..config, mode, }
+    }
+    "--backpressure" => {
+      let backpressure : @tcp.Backpressure = match value.to_owned() {
+        "wait" => Wait
+        "reject" => Reject
+        "drop-oldest" => DropOldest
+        _ =>
+          raise UsageError(
+            "--backpressure requires wait, reject, or drop-oldest",
+          )
+      }
+      { ..config, backpressure, }
     }
     "--batch-events" =>
       { ..config, max_batch_events: unsigned_option(name, value, 1), }

@@ -44,3 +44,25 @@ test "CLI retains default ACK batching and standard input" {
   assert_true(config.mode is PackedForward)
   assert_eq(config.max_batch_events, 128)
 }
+
+///|
+test "CLI selects queue overflow policies and rejects unknown values" {
+  let (wait, _) = parse_options(
+    ["--backpressure=wait", "localhost:24224", "test"][:],
+  )
+  assert_true(wait.backpressure is Wait)
+  let (reject, _) = parse_options(
+    ["--backpressure=reject", "localhost:24224", "test"][:],
+  )
+  assert_true(reject.backpressure is Reject)
+  let (drop, _) = parse_options(
+    ["--backpressure=drop-oldest", "localhost:24224", "test"][:],
+  )
+  assert_true(drop.backpressure is DropOldest)
+  let result = Ok(
+    parse_options(["--backpressure=unlimited", "localhost:24224", "test"][:]),
+  ) catch {
+    err => Err(err)
+  }
+  assert_true(result is Err(UsageError(_)))
+}

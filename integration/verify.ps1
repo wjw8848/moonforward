@@ -25,7 +25,7 @@ function Get-MoonForwardDemoEvent {
     }
 }
 
-function Wait-MoonForwardInterruptEvents {
+function Wait-MoonForwardEventIds {
     param([string] $ReceiverName, [string] $Tag, [int] $Count)
     $deadline = [DateTime]::UtcNow.AddSeconds(12)
     do {
@@ -37,7 +37,7 @@ function Wait-MoonForwardInterruptEvents {
         if ($eventIds.Count -ge $Count) { return $eventIds }
         Start-Sleep -Milliseconds 200
     } while ([DateTime]::UtcNow -lt $deadline)
-    throw "Expected $Count interrupt scenario events, received $($eventIds.Count)"
+    throw "Expected $Count events for $Tag, received $($eventIds.Count)"
 }
 
 function Test-MoonForwardInterrupt {
@@ -67,7 +67,7 @@ function Test-MoonForwardInterrupt {
         # Keep stdin open, so EOF cannot cause the final batch to be sent.
         $process.StandardInput.Write("{`"id`":201}`n{`"id`":202}`n{`"id`":203}`n")
         $process.StandardInput.Flush()
-        $before = @(Wait-MoonForwardInterruptEvents $ReceiverName $tag 2)
+        $before = @(Wait-MoonForwardEventIds $ReceiverName $tag 2)
         if (($before -join ',') -ne '201,202') { throw "Expected a partial batch to remain queued, got $before" }
 
         if ($DrainTimeout) {
@@ -93,7 +93,7 @@ function Test-MoonForwardInterrupt {
         if ($stats.accepted -ne 3 -or $stats.acknowledged -ne 3 -or $stats.pending -ne 0) {
             throw "Unexpected interrupt statistics $output"
         }
-        $after = @(Wait-MoonForwardInterruptEvents $ReceiverName $tag 3)
+        $after = @(Wait-MoonForwardEventIds $ReceiverName $tag 3)
         if (($after -join ',') -ne '201,202,203') { throw "Unexpected interrupt recipient IDs $after" }
         Write-Output 'PASS SIGINT drained the partial batch and exited with status 130'
     } finally {
@@ -103,6 +103,35 @@ function Test-MoonForwardInterrupt {
             docker rm -f $senderName 2>$null | Out-Null
         }
         $process.Dispose()
+    }
+}
+
+function Test-MoonForwardQueueOverflow {
+    param([string] $Network, [string] $ReceiverName, [string] $Cli)
+    foreach ($policy in @('reject', 'drop-oldest')) {
+        $tag = "moonforward.queue.$policy"
+        $result = & {
+            $PSNativeCommandUseErrorActionPreference = $false
+            $lines = '{"id":401}', '{"id":402}', '{"id":403}' |
+                docker run -i --rm --network $Network --entrypoint $Cli $image "--backpressure=$policy" --queue-events=1 --flush-ms=60000 forward-receiver:24224 $tag 2>&1
+            @{ status = $LASTEXITCODE; lines = $lines }
+        }
+        $json = $result.lines | Where-Object { "$_".StartsWith('{') } | Select-Object -First 1
+        $stats = $json | ConvertFrom-Json
+        $expected = if ($policy -eq 'reject') {
+            @{ id = 401; accepted = 1; rejected = 2; dropped = 0 }
+        } else {
+            @{ id = 403; accepted = 3; rejected = 0; dropped = 2 }
+        }
+        if ($result.status -ne 1 -or $null -eq $stats -or $stats.acknowledged -ne 1 -or
+            $stats.accepted -ne $expected.accepted -or $stats.rejected -ne $expected.rejected -or
+            $stats.dropped -ne $expected.dropped -or $stats.pending -ne 0 -or
+            ($result.lines -join ' ') -notmatch 'queue overflow:') {
+            throw "Unexpected overflow result for $policy : $($result.status) $($result.lines)"
+        }
+        $ids = @(Wait-MoonForwardEventIds $ReceiverName $tag 1)
+        if ($ids.Count -ne 1 -or $ids[0] -ne $expected.id) { throw "Unexpected IDs for $policy : $ids" }
+        Write-Output "PASS CLI backpressure $policy delivered ID $($expected.id) and exited with status 1"
     }
 }
 
@@ -161,6 +190,7 @@ function Test-MoonForwardReceiver {
             Write-Output 'PASS invalid CLI budgets fail with exit code 2'
             Test-MoonForwardInterrupt $network $name $cli
             Test-MoonForwardInterrupt $network $name $cli -DrainTimeout
+            Test-MoonForwardQueueOverflow $network $name $cli
         }
     } finally {
         try {

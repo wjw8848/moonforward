@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expose waiting, rejection and oldest-event eviction through the CLI with overflow statistics and a nonzero exit status.
+
 - Measure per-batch ACK latency with a monotonic clock and report P50, P95 and P99 for both single-event and packed frames.
 
 - Add a standalone MoonBit request logging example and test it as an external consumer of both the registry package and source.
