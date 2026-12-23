@@ -136,6 +136,39 @@ function Test-MoonForwardQueueOverflow {
     }
 }
 
+function Test-MoonForwardFiles {
+    param([string] $Network, [string] $ReceiverName, [string] $Cli)
+    $script = @'
+cli=$1
+awk 'BEGIN { printf "{\"id\":501,\"message\":\""; for (i=0;i<9000;i++) printf "x"; printf "\"}" }' >/tmp/long.jsonl
+"$cli" forward-receiver:24224 moonforward.file.long /tmp/long.jsonl
+printf '%s\r\n' '{"id":502}' '{invalid}' '{"id":503}' >/tmp/invalid.jsonl
+if "$cli" forward-receiver:24224 moonforward.file.invalid /tmp/invalid.jsonl; then
+    exit 1
+else
+    test "$?" -eq 2
+fi
+'@
+    $output = docker run --rm --network $Network --entrypoint sh $image -eu -c $script -- $Cli 2>&1
+    $stats = @($output | Where-Object { "$_".StartsWith('{') } | ForEach-Object { "$_" | ConvertFrom-Json })
+    if ($stats.Count -ne 2 -or $stats[0].acknowledged -ne 1 -or $stats[1].acknowledged -ne 1 -or
+        ($output -join ' ') -notmatch 'line 2:' -or $stats[1].pending -ne 0) {
+        throw "Unexpected CLI file results: $output"
+    }
+    $ids = @(Wait-MoonForwardEventIds $ReceiverName 'moonforward.file.invalid' 1)
+    if (($ids -join ',') -ne '502') { throw "Unexpected IDs from malformed input file: $ids" }
+    $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    do {
+        $records = @(docker logs $ReceiverName 2>&1 | Where-Object {
+            "$_" -match '^\[\d+\] moonforward\.file\.long: .*\{"id"=>501, "message"=>"x{9000}"\}\]$'
+        })
+        if ($records.Count -gt 0) { break }
+        Start-Sleep -Milliseconds 200
+    } while ([DateTime]::UtcNow -lt $deadline)
+    if ($records.Count -ne 1) { throw 'Missing or truncated long record after EOF' }
+    Write-Output 'PASS CLI file records spanning read blocks and drain before a malformed line'
+}
+
 function Test-MoonForwardReceiver {
     param([string] $Kind, [string] $ReceiverImage, [string] $Config, [string] $ContainerConfig, [string[]] $Arguments, [switch] $IPv6)
     $name = "moonforward-smoke-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
@@ -211,6 +244,7 @@ function Test-MoonForwardReceiver {
                 throw "Integer values changed at the receiver: $integerIds"
             }
             Write-Output 'PASS signed 64-bit endpoints and compact integer values survived CLI delivery'
+            Test-MoonForwardFiles $network $name $cli
         }
     } finally {
         try {

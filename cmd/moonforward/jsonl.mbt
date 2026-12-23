@@ -42,8 +42,8 @@ fn record_from_json(
 }
 
 ///|
-fn parse_record(line : Bytes) -> Map[String, @protocol.Value] raise {
-  let text = @utf8.decode(line[:])
+fn parse_record(line : BytesView) -> Map[String, @protocol.Value] raise {
+  let text = @utf8.decode(line)
   match
     @json.parse(text, reject_duplicate_keys=true, preserve_number_repr=true) {
     Object(fields) => record_from_json(fields)
@@ -54,7 +54,7 @@ fn parse_record(line : Bytes) -> Map[String, @protocol.Value] raise {
 ///|
 async fn enqueue_line(
   client : @tcp.Client,
-  bytes : Bytes,
+  bytes : BytesView,
   line : Int64,
 ) -> Unit {
   let record = parse_record(bytes) catch {
@@ -74,27 +74,47 @@ async fn enqueue_line(
 }
 
 ///|
-async fn ingest(client : @tcp.Client, input : &@io.Reader) -> Unit {
-  let mut line = Buffer()
-  let mut size = 0
+fn check_line_size(
+  partial : Buffer,
+  incoming : Int32,
+  line : Int64,
+) -> Unit raise InputError {
+  if incoming > 256 * 1024 - partial.length() {
+    raise InvalidLine(line, "input exceeds 256 KiB")
+  }
+}
+
+///|
+async fn read_json_lines(
+  input : &@io.Reader,
+  visit : async (BytesView, Int64) -> Unit,
+) -> Unit {
+  let partial = Buffer()
   let mut number = 1L
-  while input.read_some(max_len=8192) is Some(bytes) {
-    for byte in bytes {
-      if byte == 0x0a {
-        enqueue_line(client, line.to_bytes(), number)
-        number += 1L
-        line = Buffer()
-        size = 0
+  while input.read_some(max_len=8192) is Some(chunk) {
+    let mut unread = chunk[:]
+    while unread.find(b"\n"[:]) is Some(end) {
+      check_line_size(partial, end, number)
+      let segment = unread[:end]
+      if partial.length() == 0 {
+        visit(segment, number)
       } else {
-        if size == 256 * 1024 {
-          raise InvalidLine(number, "input exceeds 256 KiB")
-        }
-        line.write_byte(byte)
-        size += 1
+        partial.write_bytesview(segment)
+        visit(partial.to_bytes()[:], number)
+        partial.reset()
       }
+      number += 1L
+      unread = unread[end + 1:]
     }
+    check_line_size(partial, unread.length(), number)
+    partial.write_bytesview(unread)
   }
-  if size > 0 {
-    enqueue_line(client, line.to_bytes(), number)
+  if partial.length() > 0 {
+    visit(partial.to_bytes()[:], number)
   }
+}
+
+///|
+async fn ingest(client : @tcp.Client, input : &@io.Reader) -> Unit {
+  read_json_lines(input, (line, number) => enqueue_line(client, line, number))
 }

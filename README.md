@@ -43,7 +43,7 @@ printf '%s\n' '{"id":1,"status":200}' | moonforward 127.0.0.1:24224 app.requests
 moonforward --mode=forward 127.0.0.1:24224 app.jobs results.jsonl
 ```
 
-主分支接受 IPv4 地址、方括号内的 IPv6 地址以及域名或容器服务名，例如 `fluent-bit:24224`。安装已发布的 0.1.0 时请使用示例中的 IP 地址。CLI 默认启用 ACK 和 PackedForward。输入行必须是 UTF-8 JSON 对象，单行最多 256 KiB。遇到无效行时报告行号，停止读取并尝试投递此前已入队的事件。CLI 用当前系统时间为事件打时间戳，系统时钟精度为毫秒。统计写到 stdout，诊断写到 stderr。统计中 64 位整数使用十进制字符串，以免 JSON 使用者丢失精度。退出码 `0` 为成功，`1` 为连接、投递或关闭失败，`2` 为用法或 JSON Lines 输入错误。
+主分支接受 IPv4 地址、方括号内的 IPv6 地址以及域名或容器服务名，例如 `fluent-bit:24224`。安装已发布的 0.1.0 时请使用示例中的 IP 地址。CLI 默认启用 ACK 和 PackedForward。输入行必须是 UTF-8 JSON 对象，每行在 LF 之前最多 256 KiB。支持 CRLF 和无末尾换行的最后一条记录。遇到无效行时报告行号，停止读取并尝试投递此前已入队的事件。CLI 用当前系统时间为事件打时间戳，系统时钟精度为毫秒。统计写到 stdout，诊断写到 stderr。统计中 64 位整数使用十进制字符串，以免 JSON 使用者丢失精度。退出码 `0` 为成功，`1` 为连接、投递或关闭失败，`2` 为用法或 JSON Lines 输入错误。
 
 ### 调整 CLI 投递策略
 
