@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Exercise multiple input bursts through one CLI process with exact receiver-side ID verification and RSS samples.
+
 - Drain accepted CLI events on interruption, report unfinished work at the deadline, and exercise SIGINT with a live receiver.
 
 - Expose batching, queue, retry and shutdown limits as CLI options with input validation.

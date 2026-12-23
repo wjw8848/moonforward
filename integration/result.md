@@ -39,3 +39,9 @@ CLI 通过标准输入读取两条日志，确认 2 条，关闭后待处理数�
 ## 主分支的 CLI 中断实测
 
 通过 `integration/verify.ps1` 保持 CLI 的标准输入管道打开。收到前两条日志后给真实发送进程发送 SIGINT。接收端正常时，第三条不足一批的日志也收到 ACK，CLI 输出确认 3、待处理 0，随后以 130 退出。第二个场景在发送信号前暂停接收端，CLI 在 350 ms 排空期限耗尽后报告确认 2、待处理 1，并以 130 退出。容器启用 Docker init 转发信号。
+
+## 2026-12-23 持续投递和内存采样
+
+运行 `pwsh -NoProfile -File integration/soak.ps1 -Rounds 120 -EventsPerRound 1000`。同一个 Linux Native CLI 进程每轮读取 1000 条 JSON Lines，轮间间隔 1 秒，启用 ACK 和 PackedForward。总用时 120.16 秒，Fluent Bit 4.2.3 收到 120,000 条带唯一 ID 的日志。发送端确认 120,000 条，无失败、重试或未完成事件。
+
+每约 200 ms 读取发送进程的 `/proc/<pid>/status` 中的 `VmRSS`，共 589 个样本。启动阶段首样本为 256 KiB，第 10 个样本、采样峰值和末样本均为 3328 KiB。这是在单台机器上的短时样本，且只反映发送进程，未测 24 小时运行或整个容器的峰值。

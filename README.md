@@ -20,6 +20,12 @@ pwsh -NoProfile -File integration/verify.ps1 -Receiver Both
 pwsh -NoProfile -File integration/recovery.ps1
 ```
 
+使用以下命令可让同一个 CLI 进程分轮发送日志。脚本会统计 Linux 发送进程的 RSS 样本，并从 Fluent Bit 的输出逐个核对事件 ID。
+
+```powershell
+pwsh -NoProfile -File integration/soak.ps1 -Rounds 120 -EventsPerRound 1000
+```
+
 ## 安装和使用
 
 需要 MoonBit Native 工具链。Linux 容器是已验证的环境。Windows 默认 MinGW 不支持本项目采用的异步依赖，建议使用 Linux 容器。使用较新的 GCC 时如果遇到 `posix_spawn_file_actions_addchdir_np` 未声明，参考 [Dockerfile 中的编译器配置](integration/Dockerfile)。

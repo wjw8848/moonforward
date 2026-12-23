@@ -22,5 +22,8 @@ jobs:
       - name: Verify delivery across a Fluent Bit restart
         shell: pwsh
         run: ./integration/recovery.ps1 -SkipBuild
+      - name: Verify sustained delivery and collect sender RSS
+        shell: pwsh
+        run: ./integration/soak.ps1 -Rounds 4 -EventsPerRound 64 -SkipBuild
       - name: Check formatting
         run: docker run --rm --entrypoint moon moonforward-smoke:local fmt --check
