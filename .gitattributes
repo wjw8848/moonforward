@@ -1,1 +1,7 @@
 *.sh text eol=lf
+# PowerShell here-strings run under Linux sh in the verification containers.
+integration/*.ps1 text eol=lf
+# moon fmt --check runs inside Linux, including the bind-mounted example.
+*.mbt text eol=lf
+moon.pkg text eol=lf
+moon.mod text eol=lf
