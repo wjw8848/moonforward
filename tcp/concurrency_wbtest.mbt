@@ -88,9 +88,13 @@ async test "the byte budget splits an ordered batch and keeps the ACK connection
         }
       })
       with_client(config, client => {
+        // A producer can reuse its map as soon as enqueue returns.
+        let event = sample_event(1)
         for id in [1L, 2L, 3L] {
-          client.enqueue(sample_event(id))
+          event.record["id"] = Integer(id)
+          client.enqueue(event)
         }
+        event.record["id"] = Integer(999L)
         let stats = client.close()
         assert_eq(stats.acknowledged, 3L)
         assert_eq(stats.peak_in_flight_events, 2)

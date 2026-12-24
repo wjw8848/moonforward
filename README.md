@@ -87,20 +87,24 @@ moon run cmd/moonforward --target native -- \
 
 [请求日志示例](examples/request-logging/)是一个独立 MoonBit 项目。运行 `pwsh -NoProfile -File integration/consumer.ps1`，可以分别用 Mooncakes 发布包和当前仓库源码编译示例，并从 Fluent Bit 核对实际接收的请求日志。
 
-在调用方的包中导入 `wjw8848/moonforward` 和 `wjw8848/moonforward/tcp`：
+要发送单条请求日志，先在本机的 24224 端口启动 Forward 输入。把示例的 [moon.mod](examples/request-logging/moon.mod) 和 [moon.pkg](examples/request-logging/moon.pkg) 复制到仓库外的空目录，将下面的代码保存为该目录下的 `main.mbt`。在该目录执行 `moon update` 和 `moon run --target native .`。收到 ACK 后程序打印 `Acknowledged req-42`。
 
 ```moonbit
-async fn emit_request() -> Unit {
-  let config = @tcp.Config::defaults("127.0.0.1:24224", "app.requests")
-  @tcp.with_client(config, client => {
+///|
+async fn main {
+  let config = @tcp.Config::defaults("127.0.0.1:24224", "moonforward.requests")
+  let stats = @tcp.with_client(config, client => {
     let event : @moonforward.Event = {
-      time: EventTime(1766000000U, 123456789U),
-      record: { "request_id": Text("req-42"), "status": Integer(200) },
+      time: EventTime(1_766_000_000U, 123_456_789U),
+      record: { "request_id": Text("req-42"), "status": Integer(200L) },
     }
     client.enqueue(event)
-    let stats = client.close()
-    println(stats.acknowledged)
+    client.close()
   })
+  if stats.acknowledged != 1L {
+    @env.exit(1)
+  }
+  println("Acknowledged req-42")
 }
 ```
 

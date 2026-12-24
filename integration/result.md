@@ -81,7 +81,9 @@ CLI 通过标准输入读取两条日志，确认 2 条，关闭后待处理数�
 
 ## 独立 MoonBit 调用方验证
 
-运行 `pwsh -NoProfile -File integration/consumer.ps1`。同一个请求日志示例在独立目录各构建运行一次，分别使用 Mooncakes 的 `wjw8848/moonforward@0.1.0` 和通过 `moon.work` 引入的当前源码。两次都收到 3 个事件的 ACK，且 Fluent Bit 对 6 条接收记录的标签、请求 ID、路径、状态码和纳秒时间戳逐项核对通过。
+运行 `pwsh -NoProfile -File integration/consumer.ps1`。脚本在独立目录分别使用 Mooncakes 的 `wjw8848/moonforward@0.1.0` 和通过 `moon.work` 引入的当前源码。每种依赖都先运行请求日志示例，再从 README 提取 MoonBit 代码块，替换入口并重新编译运行。
+
+两次运行各确认 3 条示例日志和 1 条首页日志。脚本核对 Fluent Bit 输出的 8 条记录，包括标签、纳秒时间戳、请求 ID、状态码和示例中的请求路径。首页示例的 `req-42` 使用固定时间戳 `1766000000.123456789`，便于检查纳秒精度。
 
 ## 2026-12-23 ACK 延迟
 
