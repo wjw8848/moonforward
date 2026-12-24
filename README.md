@@ -9,6 +9,8 @@ MoonBit Native 的 Fluent Forward v1 日志投递库和 JSON Lines 命令行工�
 | [Mooncakes 0.1.0](https://github.com/wjw8848/moonforward/releases/tag/v0.1.0) | 按下方命令安装，使用 IP 地址 | 三种帧、EventTime、TCP 批量投递、ACK、重试、库端背压、JSON Lines CLI |
 | [main](CHANGELOG.md) | 克隆源码运行 | 另支持域名、CLI 批次和背压参数、Ctrl+C 排空、队列及在途峰值统计 |
 
+[24 小时长测](integration/result.md)中，脚本逐条核对了 Fluent Bit 输出的 184,448 条日志，ID 无缺失或重复。发送端收到全部 ACK，重试 0 次，进程 RSS 采样峰值为 3.5 MiB。
+
 ## 快速复现
 
 准备 Git、Docker（Linux 容器）和 PowerShell 7.4 或更高版本。首次构建需要联网下载镜像、MoonBit 工具链和依赖。脚本会启动并清理自己的接收端，无需在宿主机安装 MoonBit 或配置 Fluent Bit。

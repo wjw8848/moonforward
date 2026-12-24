@@ -1,5 +1,28 @@
 # 投递与验收验证
 
+## 2026-12-24 持续投递 24 小时
+
+12 月 23 日至 24 日在 Docker Desktop 的 Linux 容器中运行。单个 MoonForward Native CLI 进程使用 PackedForward 和 ACK，向 Fluent Bit 4.2.3 每轮发送 128 条，轮间等待 60 秒，共 1,441 轮。测试覆盖间歇投递和空闲连接复用。计时包含发送、轮间等待、接收端停止和日志核对。
+
+```powershell
+pwsh -NoProfile -File integration/soak.ps1 -Rounds 1441 -EventsPerRound 128 -PauseSeconds 60
+```
+
+脚本返回 PASS。客户端接受并确认 184,448 条，失败、结果不确定、丢弃、重试和待处理计数均为 0。脚本读取接收端输出，核对 ID 从 1 到 184,448，每个恰好出现一次。ACK 丢失后重试仍可能造成重复，详见[投递语义](../docs/delivery.md)。
+
+| 指标 | 实测峰值 | 配置上限 |
+| --- | ---: | ---: |
+| 待发队列 | 128 条 / 4,224 字节 | 512 条 / 32 KiB |
+| 在途批次 | 128 条 / 4,224 字节 | 128 条 / 8 KiB |
+
+每约 200 ms 采样一次发送进程的 VmRSS，共 425,503 个样本。首样本为 1,536 KiB，第 10 个样本为 3,456 KiB，采样峰值与末样本均为 3,584 KiB（3.5 MiB）。该数据只覆盖发送进程，采样间隔内的瞬时变化可能遗漏。
+
+脚本输出的原始统计如下。
+
+```json
+{"rounds":1441,"eventsPerRound":128,"seconds":86401.02,"confirmed":184448,"peakQueuedEvents":128,"peakQueuedBytes":4224,"peakInFlightEvents":128,"peakInFlightBytes":4224,"senderRssKiB":{"samples":425503,"firstKiB":1536,"tenthKiB":3456,"peakKiB":3584,"lastKiB":3584}}
+```
+
 ## 2026-12-24 Windows 全新克隆复测
 
 启用 Git 的 `core.autocrlf=true`，从提交 `9458353` 全新克隆，在 PowerShell 7.7 和 Docker Desktop 的 Linux 容器中运行。仓库通过 `.gitattributes` 保留脚本中的 LF，避免内嵌的 Linux 命令读到额外的回车符。
@@ -54,7 +77,7 @@ CLI 通过标准输入读取两条日志，确认 2 条，关闭后待处理数�
 
 运行 `pwsh -NoProfile -File integration/soak.ps1 -Rounds 120 -EventsPerRound 1000`。同一个 Linux Native CLI 进程每轮读取 1000 条 JSON Lines，轮间间隔 1 秒，启用 ACK 和 PackedForward。总用时 120.16 秒，Fluent Bit 4.2.3 收到 120,000 条带唯一 ID 的日志。发送端确认 120,000 条，无失败、重试或未完成事件。
 
-每约 200 ms 读取发送进程的 `/proc/<pid>/status` 中的 `VmRSS`，共 589 个样本。启动阶段首样本为 256 KiB，第 10 个样本、采样峰值和末样本均为 3328 KiB。这是在单台机器上的短时样本，且只反映发送进程，未测 24 小时运行或整个容器的峰值。
+每约 200 ms 读取发送进程的 `/proc/<pid>/status` 中的 `VmRSS`，共 589 个样本。启动阶段首样本为 256 KiB，第 10 个样本、采样峰值和末样本均为 3328 KiB。该短测仅采样发送进程。
 
 ## 独立 MoonBit 调用方验证
 
