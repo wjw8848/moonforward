@@ -1,5 +1,34 @@
 # 投递与验收验证
 
+## 2026-12-25 吞吐与 ACK 延迟复测
+
+本次环境为 AMD Ryzen 7 8845H、Docker Desktop Linux x86_64（16 个逻辑 CPU，容器引擎可用内存约 15.3 GiB）、Debian 12、MoonBit Native 0.1.20261207 debug、Fluent Bit 4.2.3。发送端和接收端共享网络命名空间。两组启用 ACK。下表取同机各一次运行。
+
+```powershell
+pwsh -NoProfile -File integration/benchmark.ps1 -Events 10000
+pwsh -NoProfile -File integration/latency.ps1 -Samples 500 -SkipBuild
+```
+
+吞吐输入为 `{"id":1,"message":"benchmark"}` 到 ID 10000，每行 JSON 正文 30 至 34 字节，另加行尾换行符。Message 每帧一条，PackedForward 每批至多 128 条、512 KiB。两组逐条核对 10,000 个 ID，重试均为 0。
+
+| 模式 | 耗时 | 吞吐 |
+| --- | ---: | ---: |
+| Message | 2.012 s | 4,970 条/s |
+| PackedForward | 0.579 s | 17,271 条/s |
+
+同一连接每次等待一个 ACK。批量模式减少了每万条日志等待 ACK 的次数，本次吞吐比值约为 3.48。两种模式同时改变了编码和批量大小，无法单独归因于编码速度。测量包括输入和 Docker 发送容器启动。单机数据适合在相同配置下复测。
+
+延迟测量使用固定秒时间戳、id 与文本 latency sample。两个模式各预热 10 批后测 500 批。下表按每批计算，单位 µs，计时范围从入队到收到 ACK。
+
+| 每批 | P50 | P95 | P99 |
+| --- | ---: | ---: | ---: |
+| Message × 1 | 139.429 | 211.774 | 282.325 |
+| PackedForward × 64 | 219.174 | 327.132 | 419.922 |
+
+## 2026-12-25 有在途批次时重启
+
+运行 `pwsh -NoProfile -File integration/inflight.ps1`。代理先看到了 Fluent Bit 对 ID 701 的 ACK，等 stdout 出现记录后重启接收端，随后丢弃 ACK、断开客户端。重试的帧与首次逐字节相同，第二次 ACK 转交给客户端。接收端出现两次 ID 701，发送端只有一条已确认记录、一次重试、零待处理。业务侧需要按 ID 去重。其他故障和协议测试见[场景索引](../docs/verification.md)。
+
 ## 2026-12-24 持续投递 24 小时
 
 12 月 23 日至 24 日在 Docker Desktop 的 Linux 容器中运行。单个 MoonForward Native CLI 进程使用 PackedForward 和 ACK，向 Fluent Bit 4.2.3 每轮发送 128 条，轮间等待 60 秒，共 1,441 轮。测试覆盖间歇投递和空闲连接复用。计时包含发送、轮间等待、接收端停止和日志核对。

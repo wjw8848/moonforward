@@ -1,5 +1,7 @@
 # MoonForward
 
+[English](README.en.md) · [架构、接口、协议与排障](docs/guide.md) · [测试场景索引](docs/verification.md)
+
 MoonBit Native 的 Fluent Forward v1 日志投递库和 JSON Lines 命令行工具。适合把 Web 请求日志、批处理结果和运维事件送入可信网络内已有的 Fluent Bit 或 Fluentd。
 
 默认启用 ACK。接收端收到日志后，如果 ACK 在途中丢失，客户端重试可能产生重复记录。ACK 只表示接收端确认，不能证明日志已持久化。队列保存在内存中，重试次数有限。详见[投递语义与失败计数](docs/delivery.md)。
@@ -10,6 +12,10 @@ MoonBit Native 的 Fluent Forward v1 日志投递库和 JSON Lines 命令行工�
 | [main](CHANGELOG.md) | 克隆源码运行 | 另支持域名、CLI 批次和背压参数、Ctrl+C 排空、队列及在途峰值统计 |
 
 [24 小时长测](integration/result.md)中，脚本逐条核对了 Fluent Bit 输出的 184,448 条日志，ID 无缺失或重复。发送端收到全部 ACK，重试 0 次，进程 RSS 采样峰值为 3.5 MiB。
+
+**ACK 丢失时会怎样？** [接收端重启实测](integration/inflight.ps1)保留了同一个事件的两份接收记录，发送端报告一次重试和一次确认。用 `pwsh -NoProfile -File integration/inflight.ps1` 可单独复现。
+
+三个应用示例包括 [Web 请求](examples/request-logging/)、[批量导入订单](examples/batch-import/)和[磁盘告警](examples/ops-alerts/)。[使用指南](docs/guide.md)列出了命令和预期结果。
 
 ## 快速复现
 
