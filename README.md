@@ -8,8 +8,8 @@ MoonBit Native 的 Fluent Forward v1 日志投递库和 JSON Lines 命令行工�
 
 | 版本 | 如何使用 | 功能范围 |
 | --- | --- | --- |
-| [Mooncakes 0.1.0](https://github.com/wjw8848/moonforward/releases/tag/v0.1.0) | 按下方命令安装，使用 IP 地址 | 三种帧、EventTime、TCP 批量投递、ACK、重试、库端背压、JSON Lines CLI |
-| [0.2.0 候选版](CHANGELOG.md) | 克隆源码运行 | 另支持域名、CLI 批次和背压参数、Ctrl+C 排空、队列及在途峰值统计 |
+| [Mooncakes 0.2.0](https://github.com/wjw8848/moonforward/releases/tag/v0.2.0) | 按下方命令安装 | 三种帧、纳秒时间戳、TCP 批量投递、ACK、重试、背压、域名、CLI 参数、Ctrl+C 排空和峰值统计 |
+| [0.1.0](https://github.com/wjw8848/moonforward/releases/tag/v0.1.0) | 旧项目使用 IP 地址 | [升级说明](CHANGELOG.md)列出新增统计字段、错误类型和输入限制 |
 
 [24 小时长测](integration/result.md)中，脚本逐条核对了 Fluent Bit 输出的 184,448 条日志，ID 无缺失或重复。发送端收到全部 ACK，重试 0 次，进程 RSS 采样峰值为 3.5 MiB。
 
@@ -38,7 +38,7 @@ PASS Fluentd delivered and acknowledged all five events
 
 ### 故障恢复与性能复现
 
-主分支可以单独复现接收端中断。脚本只启动和重启它自己创建的 Fluent Bit 容器。首条日志确认后停止接收端，保持发送客户端运行，填满两条的队列并确认第三条入队请求被拒绝，再重启接收端核对未发送的两条日志。
+可以单独复现接收端中断。脚本只启动和重启它自己创建的 Fluent Bit 容器。首条日志确认后停止接收端，保持发送客户端运行，填满两条的队列并确认第三条入队请求被拒绝，再重启接收端核对未发送的两条日志。
 
 ```powershell
 pwsh -NoProfile -File integration/recovery.ps1
@@ -58,26 +58,26 @@ pwsh -NoProfile -File integration/latency.ps1 -Samples 500
 
 ## 安装和使用
 
-如果要试用 0.2.0 的批次和队列控制，先在源码根目录执行 `moon run cmd/moonforward --target native -- --version`，应打印 `moonforward 0.2.0`。下方安装命令和独立示例锁定 Mooncakes 已发布的 0.1.0。两个版本的接口差异见[升级说明](CHANGELOG.md)。
+安装后运行 `moonforward --version`，应打印 `moonforward 0.2.0`。
 
 需要 MoonBit Native 工具链。Linux 容器是已验证的环境。Windows 原生构建已用 MSVC 14.44 与 Windows SDK 10.0.26100 验证。请从 Visual Studio 的 x64 Native Tools 命令行执行；MinGW 不支持本项目采用的异步依赖。使用较新的 GCC 时如果遇到 `posix_spawn_file_actions_addchdir_np` 未声明，参考 [Dockerfile 中的编译器配置](integration/Dockerfile)。
 
 ```sh
 # 在已有 MoonBit 模块中引入库
-moon add wjw8848/moonforward@0.1.0
+moon add wjw8848/moonforward@0.2.0
 
 # 单独安装 CLI，以下示例使用 POSIX shell，需先在本机开启 Forward 输入
-moon install wjw8848/moonforward/cmd/moonforward@0.1.0
+moon install wjw8848/moonforward/cmd/moonforward@0.2.0
 printf '%s\n' '{"id":1,"status":200}' | moonforward 127.0.0.1:24224 app.requests
 printf '%s\n' '{"id":2}' '{"id":3}' > results.jsonl
 moonforward --mode=forward 127.0.0.1:24224 app.jobs results.jsonl
 ```
 
-主分支接受 IPv4 地址、方括号内的 IPv6 地址以及域名或容器服务名，例如 `fluent-bit:24224`。安装已发布的 0.1.0 时请使用示例中的 IP 地址。CLI 默认启用 ACK 和 PackedForward。输入行必须是 UTF-8 JSON 对象，每行在 LF 之前最多 256 KiB。支持 CRLF 和无末尾换行的最后一条记录。遇到无效行时报告行号，停止读取并尝试投递此前已入队的事件。CLI 用当前系统时间为事件打时间戳，系统时钟精度为毫秒。统计写到 stdout，诊断写到 stderr。统计中 64 位整数使用十进制字符串，以免 JSON 使用者丢失精度。退出码 `0` 为成功，`1` 为连接、投递或关闭失败，`2` 为用法或 JSON Lines 输入错误。
+0.2.0 接受 IPv4 地址、方括号内的 IPv6 地址以及域名或容器服务名，例如 `fluent-bit:24224`。CLI 默认启用 ACK 和 PackedForward。输入行必须是 UTF-8 JSON 对象，每行在 LF 之前最多 256 KiB。支持 CRLF 和无末尾换行的最后一条记录。遇到无效行时报告行号，停止读取并尝试投递此前已入队的事件。CLI 用当前系统时间为事件打时间戳，系统时钟精度为毫秒。统计写到 stdout，诊断写到 stderr。统计中 64 位整数使用十进制字符串，以免 JSON 使用者丢失精度。退出码 `0` 为成功，`1` 为连接、投递或关闭失败，`2` 为用法或 JSON Lines 输入错误。
 
 ### 调整 CLI 投递策略
 
-在主分支源码目录运行 `moon run cmd/moonforward --target native -- --help` 可查看全部参数。例如，将每批限制为 32 条，待发队列限制为 256 条，每次投递最多等待 2 秒，失败后再尝试一次：
+在仓库根目录运行 `moon run cmd/moonforward --target native -- --help` 可查看全部参数。例如，将每批限制为 32 条，待发队列限制为 256 条，每次投递最多等待 2 秒，失败后再尝试一次：
 
 ```sh
 moon run cmd/moonforward --target native -- \
@@ -89,7 +89,7 @@ moon run cmd/moonforward --target native -- \
 
 队列满时，CLI 默认 `--backpressure=wait`，有空位后才继续读入。`reject` 跳过无法入队的新记录，`drop-oldest` 淘汰最旧的待发记录。后两种策略继续读取其余输入，出现拒绝或淘汰时在统计中计数，并返回退出码 1。
 
-主分支 CLI 在 Linux 和 Windows 上按 Ctrl+C 会停止读入，并按 `--close-timeout-ms` 尝试排空已接纳日志。结束前会输出统计。在 Linux 容器中运行 CLI 时建议添加 `--init`，以保留正常的中断退出状态。Windows 可从 x64 Native Tools 命令行运行 `pwsh -NoProfile -File integration/windows-interrupt.ps1` 复现两种中断场景，需要 Python 3 和 Docker 的 Linux 容器模式。
+0.2.0 CLI 在 Linux 和 Windows 上按 Ctrl+C 会停止读入，并按 `--close-timeout-ms` 尝试排空已接纳日志。结束前会输出统计。在 Linux 容器中运行 CLI 时建议添加 `--init`，以保留正常的中断退出状态。Windows 可从 x64 Native Tools 命令行运行 `pwsh -NoProfile -File integration/windows-interrupt.ps1` 复现两种中断场景，需要 Python 3 和 Docker 的 Linux 容器模式。
 
 ### MoonBit 库
 

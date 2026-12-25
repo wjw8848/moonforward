@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (release candidate)
+## 0.2.0
 
 ### Upgrade from 0.1.0
 

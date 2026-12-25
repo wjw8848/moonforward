@@ -19,10 +19,10 @@ Expect five verified events per receiver in three frames. The consumer check bui
 
 ## Use an existing receiver
 
-For the published 0.1.0 version use an IP address. The following POSIX shell commands need a MoonBit Native toolchain and a Forward listener on loopback. On Windows use the x64 Native Tools command prompt with MSVC and the Windows SDK for Native compilation. The [Docker build](integration/Dockerfile) includes the Linux C compiler settings used in CI.
+The following POSIX shell commands need a MoonBit Native toolchain and a Forward listener on loopback. On Windows use the x64 Native Tools command prompt with MSVC and the Windows SDK for Native compilation. The [Docker build](integration/Dockerfile) includes the Linux C compiler settings used in CI.
 
 ```sh
-moon install wjw8848/moonforward/cmd/moonforward@0.1.0
+moon install wjw8848/moonforward/cmd/moonforward@0.2.0
 printf '%s\n' '{"id":1,"path":"/health"}' | moonforward 127.0.0.1:24224 app.web
 cd examples/batch-import
 sh run.sh
@@ -31,7 +31,7 @@ sh ../ops-alerts/run.sh
 
 Check the JSON summary on stdout. With ACK enabled, compare acknowledged with the number of records sent and check pending, rejected, dropped, failed and uncertain. Exit status 1 signals delivery trouble. Status 2 signals invalid arguments or input. An ACK confirms receipt at the Forward input. Storage and downstream routing depend on the receiver.
 
-To use the library, run `moon add wjw8848/moonforward@0.1.0` in an existing module or run these commands from the repository root with a running local receiver.
+To use the library, run `moon add wjw8848/moonforward@0.2.0` in an existing module or run these commands from the repository root with a running local receiver.
 
 ```sh
 cd examples/request-logging
@@ -41,7 +41,7 @@ moon run --target native .
 
 The example checks three HTTP requests and exits with a failure status if any confirmation is missing. For long-running apps, keep a client inside `with_client`, call `enqueue` for each event, and use `flush` at a checkpoint. Check the cumulative counters from `close` before exiting.
 
-The 0.2.0 release candidate on main adds DNS, CLI batching and queue controls, interrupt handling and peak statistics. From the clone run `moon run cmd/moonforward --target native -- --help`. The [change log](CHANGELOG.md) separates release features from main.
+Run `moonforward --version` to confirm 0.2.0. Use `moonforward --help` for DNS, batching and queue controls. See the [upgrade notes](CHANGELOG.md) before migrating from 0.1.0.
 
 ## Troubleshooting
 
