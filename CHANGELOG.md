@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Cross-check three wire modes against Ruby MessagePack. Require 90% protocol and TCP line coverage in CI.
+- Exercise delayed ACKs, partial TCP reads followed by resets, in-flight receiver restarts and 10,000 concurrently produced events.
+- Verify the installed CLI with an ordered 10,000-event input, a batch import and a disk alert stream.
+- Add English installation instructions, a troubleshooting guide and a test index.
+
 - Verify Windows native Ctrl+C with a private console, including drain completion and deadline expiry against Fluent Bit.
 
 - Verify flush boundaries, byte-based batch splitting, ACK connection reuse, and ordering under concurrent producers.
