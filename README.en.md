@@ -22,6 +22,7 @@ Expect five verified events per receiver in three frames. The consumer check bui
 The following POSIX shell commands need a MoonBit Native toolchain and a Forward listener on loopback. On Windows use the x64 Native Tools command prompt with MSVC and the Windows SDK for Native compilation. The [Docker build](integration/Dockerfile) includes the Linux C compiler settings used in CI.
 
 ```sh
+moon update
 moon install wjw8848/moonforward/cmd/moonforward@0.2.0
 printf '%s\n' '{"id":1,"path":"/health"}' | moonforward 127.0.0.1:24224 app.web
 cd examples/batch-import

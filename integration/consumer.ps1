@@ -13,6 +13,7 @@ try {
     Start-Sleep -Seconds 2
     $script = @'
 mode=$1
+if [ "$mode" = registry ]; then moon update; fi
 mkdir -p /tmp/consumer/request-logging
 cp /example/moon.mod /example/moon.pkg /example/main.mbt /tmp/consumer/request-logging/
 cd /tmp/consumer/request-logging
@@ -41,6 +42,7 @@ moon run --target native .
     }
     $scenarios = @'
 version=$1
+moon update
 moon install "wjw8848/moonforward/cmd/moonforward@$version"
 test "$(moonforward --version)" = "moonforward $version"
 cd /examples/batch-import

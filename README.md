@@ -64,6 +64,7 @@ pwsh -NoProfile -File integration/latency.ps1 -Samples 500
 
 ```sh
 # 在已有 MoonBit 模块中引入库
+moon update
 moon add wjw8848/moonforward@0.2.0
 
 # 单独安装 CLI，以下示例使用 POSIX shell，需先在本机开启 Forward 输入
