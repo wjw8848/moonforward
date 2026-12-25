@@ -40,7 +40,9 @@ moon run --target native .
         Write-Output "PASS external MoonBit module via $mode : acknowledged 3/3 logs"
     }
     $scenarios = @'
-moon install wjw8848/moonforward/cmd/moonforward@0.1.0
+version=$1
+moon install "wjw8848/moonforward/cmd/moonforward@$version"
+test "$(moonforward --version)" = "moonforward $version"
 cd /examples/batch-import
 sh run.sh
 sh ../ops-alerts/run.sh
@@ -48,7 +50,10 @@ awk 'BEGIN { for(i=1;i<=10000;i++) printf "{\"seq\":%d,\"source\":\"registry\"}\
 moonforward 127.0.0.1:24224 moonforward.registry /tmp/events.jsonl
 '@
     $examples = Join-Path $repo 'examples'
-    $outputs = docker run --rm --network "container:$receiver" --mount "type=bind,source=$examples,target=/examples,readonly" --entrypoint sh $image -eu -c $scenarios
+    $module = Get-Content -LiteralPath (Join-Path $example 'moon.mod') -Raw
+    if ($module -notmatch '"wjw8848/moonforward@(\d+\.\d+\.\d+)"') { throw 'Expected a pinned Mooncakes dependency' }
+    $registryVersion = $Matches[1]
+    $outputs = docker run --rm --network "container:$receiver" --mount "type=bind,source=$examples,target=/examples,readonly" --entrypoint sh $image -eu -c $scenarios -- $registryVersion
     $totals = @($outputs | Where-Object { "$_".StartsWith('{') } | ForEach-Object { "$_" | ConvertFrom-Json })
     if ($totals.Count -ne 3 -or $totals[0].acknowledged -ne 2 -or $totals[1].acknowledged -ne 2 -or $totals[2].acknowledged -ne 10000 -or @($totals | Where-Object { $_.pending -ne 0 }).Count) {
         throw "Unexpected scenario totals $outputs"

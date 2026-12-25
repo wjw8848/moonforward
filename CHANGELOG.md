@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (release candidate)
+
+### Upgrade from 0.1.0
+
+Calls to `Config::defaults` and `with_client` keep their existing arguments.
+The `Stats` struct and CLI JSON gain four peak counters. Allow additional keys in
+strict JSON readers. Revisit exhaustive error matches for the new endpoint and
+encoding errors. Oversized or deeply nested records can fail during admission.
+With ACK off, the sender reconnects per batch. For receiver confirmation, enable ACK.
+
+### Changes
 
 - Cross-check three wire modes against Ruby MessagePack. Require 90% protocol and TCP line coverage in CI.
 - Exercise delayed ACKs, partial TCP reads followed by resets, in-flight receiver restarts and 10,000 concurrently produced events.

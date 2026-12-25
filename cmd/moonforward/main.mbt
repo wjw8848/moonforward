@@ -103,7 +103,7 @@ async fn main {
     return
   }
   if args is ["--version"] {
-    println("moonforward 0.1.0")
+    println("moonforward 0.2.0")
     return
   }
   let status = try {

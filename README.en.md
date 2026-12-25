@@ -41,7 +41,7 @@ moon run --target native .
 
 The example checks three HTTP requests and exits with a failure status if any confirmation is missing. For long-running apps, keep a client inside `with_client`, call `enqueue` for each event, and use `flush` at a checkpoint. Check the cumulative counters from `close` before exiting.
 
-The main branch adds DNS, CLI batching and queue controls, interrupt handling and peak statistics. From the clone run `moon run cmd/moonforward --target native -- --help`. The [change log](CHANGELOG.md) separates release features from main.
+The 0.2.0 release candidate on main adds DNS, CLI batching and queue controls, interrupt handling and peak statistics. From the clone run `moon run cmd/moonforward --target native -- --help`. The [change log](CHANGELOG.md) separates release features from main.
 
 ## Troubleshooting
 

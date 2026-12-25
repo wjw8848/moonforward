@@ -141,7 +141,7 @@ function Test-MoonForwardFiles {
     $script = @'
 cli=$1
 "$cli" --help | grep -q 'HOST:PORT'
-"$cli" --version | grep -E '^moonforward [0-9]+\.[0-9]+\.[0-9]+$' >&2
+test "$("$cli" --version)" = "moonforward $2"
 "$cli" forward-receiver:24224 moonforward.file.empty /dev/null
 # 64 MiB of valid JSONL under a 48 MiB cgroup limit, followed by an unterminated long line.
 awk 'BEGIN { for(i=0;i<65536;i++) printf "{\"id\":%d,\"body\":\"%01024d\"}\n",i,0 }' >/tmp/bulk.jsonl
@@ -155,7 +155,10 @@ else
     test "$?" -eq 2
 fi
 '@
-    $output = docker run --rm --memory=48m --network $Network --entrypoint sh $image -eu -c $script -- $Cli 2>&1
+    $manifest = Get-Content -LiteralPath (Join-Path $repo 'moon.mod') -Raw
+    if ($manifest -notmatch '(?m)^version = "(\d+\.\d+\.\d+)"') { throw 'Missing module version' }
+    $cliVersion = $Matches[1]
+    $output = docker run --rm --memory=48m --network $Network --entrypoint sh $image -eu -c $script -- $Cli $cliVersion 2>&1
     $stats = @($output | Where-Object { "$_".StartsWith('{') } | ForEach-Object { "$_" | ConvertFrom-Json })
     if ($stats.Count -ne 4 -or $stats[0].accepted -ne 0 -or $stats[0].pending -ne 0 -or
         $stats[1].acknowledged -ne 65536 -or $stats[1].pending -ne 0 -or
