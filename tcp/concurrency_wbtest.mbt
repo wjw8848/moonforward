@@ -114,24 +114,25 @@ async test "four producers under wait backpressure preserve each producer's orde
     max_queue_events: 3,
     retries: 0,
   }
-  let id_offset = @moonforward.encode_message(config.tag, sample_event(1)).length() -
+  let id_offset = @moonforward.encode_message(config.tag, sample_event(10000)).length() -
     1
   let prototype = @moonforward.encode_message(
     config.tag,
-    sample_event(1),
+    sample_event(10000),
     chunk=fixture_chunk,
   )
-  @async.with_timeout(10000, () => {
+  @async.with_timeout(60000, () => {
     @async.with_task_group(group => {
       group.spawn_bg(() => {
         let (socket, _) = server.accept()
         defer socket.close()
-        let last = [0, 25, 50, 75]
-        for _ in 0..<100 {
+        let last = [9999, 12499, 14999, 17499]
+        for _ in 0..<10000 {
           let frame = socket.read_exactly(prototype.length())
-          let id = frame[id_offset].to_int()
-          assert_true(id >= 1 && id <= 100)
-          let producer = (id - 1) / 25
+          let id = frame[id_offset - 1].to_int() * 256 +
+            frame[id_offset].to_int()
+          assert_true(id >= 10000 && id < 20000)
+          let producer = (id - 10000) / 2500
           assert_eq(id, last[producer] + 1)
           last[producer] = id
           let expected = @moonforward.encode_message(
@@ -142,22 +143,22 @@ async test "four producers under wait backpressure preserve each producer's orde
           assert_frame_prefix(frame, expected)
           ack_for_frame(socket, frame)
         }
-        assert_eq(last, [25, 50, 75, 100])
+        assert_eq(last, [12499, 14999, 17499, 19999])
       })
       with_client(config, client => {
         @async.with_task_group(producers => {
           for producer in 0..<4 {
-            let first = producer * 25 + 1
+            let first = 10000 + producer * 2500
             producers.spawn_bg(() => {
-              for id in first..<(first + 25) {
+              for id in first..<(first + 2500) {
                 client.enqueue(sample_event(id.to_int64()))
               }
             })
           }
         })
         let stats = client.close()
-        assert_eq(stats.accepted, 100L)
-        assert_eq(stats.acknowledged, 100L)
+        assert_eq(stats.accepted, 10000L)
+        assert_eq(stats.acknowledged, 10000L)
         assert_eq(stats.rejected, 0L)
         assert_eq(stats.dropped, 0L)
         assert_eq(stats.pending, 0)

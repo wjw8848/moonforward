@@ -39,8 +39,46 @@ moon run --target native .
         if ($output -notcontains 'Acknowledged req-42') { throw "Failed README for $mode : $output" }
         Write-Output "PASS external MoonBit module via $mode : acknowledged 3/3 logs"
     }
+    $scenarios = @'
+moon install wjw8848/moonforward/cmd/moonforward@0.1.0
+cd /examples/batch-import
+sh run.sh
+sh ../ops-alerts/run.sh
+awk 'BEGIN { for(i=1;i<=10000;i++) printf "{\"seq\":%d,\"source\":\"registry\"}\n",i }' >/tmp/events.jsonl
+moonforward 127.0.0.1:24224 moonforward.registry /tmp/events.jsonl
+'@
+    $examples = Join-Path $repo 'examples'
+    $outputs = docker run --rm --network "container:$receiver" --mount "type=bind,source=$examples,target=/examples,readonly" --entrypoint sh $image -eu -c $scenarios
+    $totals = @($outputs | Where-Object { "$_".StartsWith('{') } | ForEach-Object { "$_" | ConvertFrom-Json })
+    if ($totals.Count -ne 3 -or $totals[0].acknowledged -ne 2 -or $totals[1].acknowledged -ne 2 -or $totals[2].acknowledged -ne 10000 -or @($totals | Where-Object { $_.pending -ne 0 }).Count) {
+        throw "Unexpected scenario totals $outputs"
+    }
     docker stop --timeout 8 $receiver | Out-Null
-    $events = @(docker logs $receiver 2>&1 | ForEach-Object {
+    $logs = @(docker logs $receiver 2>&1)
+    $seq = 0
+    foreach ($line in $logs) {
+        if ("$line" -match '^\[\d+\] moonforward\.registry: ') {
+            $seq++
+            if ("$line" -notmatch '^\[\d+\] moonforward\.registry: \[\[(\d+)\.(\d{9}), \{\}\], \{"seq"=>(\d+), "source"=>"registry"\}\]$' -or
+                [long]$Matches[1] -le 0 -or [int]$Matches[3] -ne $seq) {
+                throw "Unexpected registry event $seq : $line"
+            }
+        }
+    }
+    if ($seq -ne 10000) { throw "Expected 10000 registry events, got $seq" }
+    Write-Output 'PASS installed CLI delivered 10000 ordered records with timestamps and ACK'
+    $scenariosReceived = @($logs | ForEach-Object {
+        if ("$_" -match 'moonforward\.orders: .*"order"=>"(ord-\d+)".*"amount_cents"=>(\d+).*"sku"=>"(\w+)", "count"=>(\d+)') {
+            "$($Matches[1])|$($Matches[2])|$($Matches[3])|$($Matches[4])"
+        } elseif ("$_" -match 'moonforward\.disk: .*"host"=>"worker-2", "severity"=>"(\w+)", "disk_percent"=>(\d+)') {
+            "$($Matches[1])|$($Matches[2])"
+        }
+    })
+    if (($scenariosReceived -join ',') -cne 'ord-100|1250|tea|2,ord-101|3200|cup|1,warn|91,info|67') {
+        throw "Unexpected order or disk records $scenariosReceived"
+    }
+    Write-Output 'PASS registry CLI confirmed two orders and two disk alerts'
+    $events = @($logs | ForEach-Object {
         if ("$_" -match '^\[\d+\] moonforward\.requests: ') {
             "$_" -replace '^\[\d+\] ', ''
         } elseif ("$_" -match '^\[\d+\] moonforward\.consumer\.(registry|local): \[\[1766000000\.(\d+), \{\}\], \{"request_id"=>"(req-\d)", "path"=>"([^"]+)", "status"=>(\d+)\}\]$') {

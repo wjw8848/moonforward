@@ -6,3 +6,7 @@ integration/*.ps1 text eol=lf
 *.mbt text eol=lf
 moon.pkg text eol=lf
 moon.mod text eol=lf
+
+integration/*.py text eol=lf
+integration/*.rb text eol=lf
+*.jsonl text eol=lf

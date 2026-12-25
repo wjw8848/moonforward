@@ -22,6 +22,9 @@ jobs:
       - name: Verify delivery across a Fluent Bit restart
         shell: pwsh
         run: ./integration/recovery.ps1 -SkipBuild
+      - name: Restart Fluent Bit with an outstanding ACK
+        shell: pwsh
+        run: ./integration/inflight.ps1 -SkipBuild
       - name: Verify sustained delivery and collect sender RSS
         shell: pwsh
         run: ./integration/soak.ps1 -Rounds 4 -EventsPerRound 64 -SkipBuild
@@ -31,5 +34,12 @@ jobs:
       - name: Exercise the ACK latency measurement
         shell: pwsh
         run: ./integration/latency.ps1 -Samples 20 -SkipBuild
+      - name: Cross-check frames with Ruby MessagePack
+        shell: pwsh
+        run: ./integration/contract.ps1 -SkipBuild
+      - name: Require 90 percent core line coverage
+        run: docker run --rm -v "$PWD/integration/coverage.sh:/coverage.sh:ro" --entrypoint sh moonforward-smoke:local /coverage.sh
+      - name: Inject stale ACKs and mid-frame disconnects
+        run: docker run --rm -v "$PWD/integration/cli_faults.py:/faults.py:ro" --entrypoint python3 moonforward-smoke:local /faults.py
       - name: Check formatting
         run: docker run --rm --entrypoint moon moonforward-smoke:local fmt --check

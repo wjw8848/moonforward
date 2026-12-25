@@ -140,6 +140,12 @@ function Test-MoonForwardFiles {
     param([string] $Network, [string] $ReceiverName, [string] $Cli)
     $script = @'
 cli=$1
+"$cli" --help | grep -q 'HOST:PORT'
+"$cli" --version | grep -E '^moonforward [0-9]+\.[0-9]+\.[0-9]+$' >&2
+"$cli" forward-receiver:24224 moonforward.file.empty /dev/null
+# 64 MiB of valid JSONL under a 48 MiB cgroup limit, followed by an unterminated long line.
+awk 'BEGIN { for(i=0;i<65536;i++) printf "{\"id\":%d,\"body\":\"%01024d\"}\n",i,0 }' >/tmp/bulk.jsonl
+"$cli" forward-receiver:24224 bulk.stream /tmp/bulk.jsonl
 awk 'BEGIN { printf "{\"id\":501,\"message\":\""; for (i=0;i<9000;i++) printf "x"; printf "\"}" }' >/tmp/long.jsonl
 "$cli" forward-receiver:24224 moonforward.file.long /tmp/long.jsonl
 printf '%s\r\n' '{"id":502}' '{invalid}' '{"id":503}' >/tmp/invalid.jsonl
@@ -149,10 +155,12 @@ else
     test "$?" -eq 2
 fi
 '@
-    $output = docker run --rm --network $Network --entrypoint sh $image -eu -c $script -- $Cli 2>&1
+    $output = docker run --rm --memory=48m --network $Network --entrypoint sh $image -eu -c $script -- $Cli 2>&1
     $stats = @($output | Where-Object { "$_".StartsWith('{') } | ForEach-Object { "$_" | ConvertFrom-Json })
-    if ($stats.Count -ne 2 -or $stats[0].acknowledged -ne 1 -or $stats[1].acknowledged -ne 1 -or
-        ($output -join ' ') -notmatch 'line 2:' -or $stats[1].pending -ne 0) {
+    if ($stats.Count -ne 4 -or $stats[0].accepted -ne 0 -or $stats[0].pending -ne 0 -or
+        $stats[1].acknowledged -ne 65536 -or $stats[1].pending -ne 0 -or
+        $stats[2].acknowledged -ne 1 -or $stats[3].acknowledged -ne 1 -or
+        ($output -join ' ') -notmatch 'line 2:' -or $stats[3].pending -ne 0) {
         throw "Unexpected CLI file results: $output"
     }
     $ids = @(Wait-MoonForwardEventIds $ReceiverName 'moonforward.file.invalid' 1)

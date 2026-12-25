@@ -12,3 +12,10 @@ test "reject out-of-range EventTime nanoseconds" {
   }
   assert_true(result is Err(InvalidNanoseconds(1_000_000_000U)))
 }
+
+///|
+test "EventTime preserves zero nanoseconds" {
+  let out = Buffer()
+  write_time(out, EventTime(1U, 0U))
+  assert_eq(out.to_bytes(), b"\xd7\x00\x00\x00\x00\x01\x00\x00\x00\x00")
+}
