@@ -34,6 +34,16 @@ python integration/input_limits.py _build/native/release/build/cmd/moonforward/m
 
 [JSON 输入测试](../integration/input_limits.py)覆盖深层对象、数组、转义字符串、字节边界、非法参数和关闭超时。[独立接收端](../integration/contract.rb)检查三帧的 chunk，模拟缺失和错误 ACK，要求 Demo 在这两种情况下均报错退出。
 
+### 首轮问题复查
+
+| 首轮发现 | 复查入口 | 可观察结果 |
+| --- | --- | --- |
+| 交付版本错配 | [消费方脚本](../integration/consumer.ps1)、[构建脚本](../integration/verify.ps1) | 模块、外部应用、安装说明和 CLI 版本一致。历史结果按当次版本查阅。 |
+| 第三帧遗漏 ACK | [Demo](../cmd/demo/main.mbt)、[反例](../integration/contract.ps1) | 三帧覆盖五条。PackedForward 缺少 ACK 或收到旧 ACK 时退出失败。 |
+| 深层输入崩溃 | [进程回归](../integration/input_limits.py)、[转换边界](../cmd/moonforward/jsonl_wbtest.mbt) | 128 层可发送，129、5000 和 40000 层退出 2 并打印行号和统计。 |
+| 参数、文件及错误提示 | [CLI 回归](../integration/input_limits.py)、[用法](../README.md) | 先检查地址与配置，再打开文件。缺文件和选项位置错误均退出 2。 |
+| 中断和关闭 | [Windows 测试](../integration/windows-interrupt.py)、[投递语义](delivery.md) | 排空和超时分别检查 pending。输入错误同时遇到排空失败时保留两个诊断并退出 1。 |
+
 ## 48 个原始场景
 
 场景编号沿用立项时的测试清单。一个测试可以覆盖多个场景。Native 测试按文件定位，表中脚本均在上面的命令中执行。
@@ -76,7 +86,7 @@ python integration/input_limits.py _build/native/release/build/cmd/moonforward/m
 
 [覆盖率脚本](../integration/coverage.sh)在同一镜像中重新执行带插桩的 Native 测试，打印每个源文件的结果。核心定义为根目录协议包和 tcp 包。测试要求两个包都有可执行行，合计行覆盖率至少 95%。CLI 进程和演示程序在容器中单独运行，集成测试的进程数据没有合入 Native 单测的覆盖率。
 
-2026-12-26 的 0.2.1 结果见[本轮记录](../integration/result.md)。以下保留 0.2.0 的数据供升级对照。
+2026-12-26 的 0.2.1 结果见[本轮记录](../integration/result.md)。Linux 和 Windows Native 各通过 54 项，Wasm GC 协议包 19 项。协议与 TCP 核心行覆盖率为 428/448（95.54%），全仓为 542/743（72.95%）。
 
 2026-12-25 Linux Native 和 Windows MSVC 各通过 52 项。Linux Native 插桩得到核心库 422/444（95.05%），整个仓库 518/713（72.65%）。独立检查见 [CI 工作流](../.github/workflows/check.yml)。四个生产者并发共 10,000 条与独立 CLI 发送 10,000 条分属两个测试。
 
