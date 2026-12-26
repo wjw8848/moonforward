@@ -41,5 +41,7 @@ jobs:
         run: docker run --rm -v "$PWD/integration/coverage.sh:/coverage.sh:ro" --entrypoint sh moonforward-smoke:local /coverage.sh
       - name: Inject stale ACKs and mid-frame disconnects
         run: docker run --rm -v "$PWD/integration/cli_faults.py:/faults.py:ro" --entrypoint python3 moonforward-smoke:local /faults.py
+      - name: Saturate the queue during connection refusals and verify recovery
+        run: docker run --rm -v "$PWD/integration/outage.py:/outage.py:ro" --entrypoint python3 moonforward-smoke:local /outage.py 5
       - name: Check formatting
         run: docker run --rm --entrypoint moon moonforward-smoke:local fmt --check

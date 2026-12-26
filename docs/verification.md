@@ -4,6 +4,12 @@
 
 ## 快速检查
 
+从 [README](../README.md) 的双接收端命令开始。核对公开提交和开发过程时可从 [首次任务](https://github.com/wjw8848/moonforward/issues/1) 进入。对照 [投递语义](delivery.md) 复查三个设计问题。
+
+- 为什么重试沿用 chunk？客户端需要校验同一批次的确认。代理丢弃 ACK 后，接收端仍可能看到两份相同记录，业务去重应使用稳定的事件 ID。
+- 为什么分开限制队列和在途批次？写入中的数据需要保留到确认或耗尽重试。运行 [持续断连测试](../integration/result.md) 可以分别查看两组峰值，并按接纳、拒绝、失败和确认核对总数。
+- 为什么同时测独立解码器和接收端？Ruby 可逐字节定位格式差异，Fluent Bit 和 Fluentd 能检验实际插件能否识别时间、字段并返回确认。
+
 在仓库根目录打开 PowerShell 7.4+，Docker 使用 Linux 容器。第一行构建发送镜像。其余脚本复用该镜像，源码变化后重新构建。可在独立终端执行每一行。出现非零退出码时先检查该行。
 
 ```powershell
@@ -70,7 +76,7 @@ docker run --rm -v "${PWD}/integration/coverage.sh:/coverage.sh:ro" --entrypoint
 
 - [编码](../forward.mbt)使用 MoonBit 核心库的 Buffer 直接构建 MessagePack。协议需要精确区分二进制载荷、EventTime 和整数宽度，也需要在写入前检查预算。独立 Ruby 实现用于校验字节。运行库通过 MoonBit 包管理器引入异步网络能力。
 - [项目清单](../moon.mod)和[许可证](../LICENSE)采用 Apache-2.0。直接依赖 moonbitlang/async 0.22.4 的模块清单声明 Apache-2.0。参考 fluent-logger-golang 的客户端使用场景，Forward 编码、队列和重试由 MoonBit 实现。构建镜像中的 GCC 和真实接收端用于开发验证。
-- 请求日志、订单文件和告警示例展示了三种调用方式。结构化日志框架可在输出阶段调用本库。已部署 Forward 输入的系统可直接沿用已有的路由和存储配置。
+- 请求日志、订单文件、告警及 [Moonlog](../examples/moonlog/) 示例覆盖库、文件和管道。已部署 Forward 输入的系统可直接沿用已有的路由和存储配置。
 - 本轮排查先用独立解码器重建整帧，再核对接收端输出。重启代理验证了原接收端已确认但客户端仍可能重发的情况。复现时同时看接收端 ID 和发送端统计，单独查看任一侧都会遗漏信息。
 
 ## 技术选择与生态复核
@@ -98,8 +104,8 @@ docker run --rm -v "${PWD}/integration/coverage.sh:/coverage.sh:ro" --entrypoint
 | --- | --- | --- |
 | [协议、架构与 API](guide.md) | 三种模式、纳秒时间、有界队列、ACK 和有限重试 | 用 Ruby MessagePack 核对 201 条记录。两个真实接收端另验固定时间。 |
 | [命令行](../cmd/moonforward/) | 文件和标准输入，诊断与统计分流 | 空文件、坏行、大文件、部分失败、背压、Ctrl+C 均有断言。 |
-| [版本变化](../CHANGELOG.md) | 记录版本及实现边界 | 对照首次发布与源码的差异。新参数按 main 源码运行。 |
-| [安装与复用](../integration/consumer.ps1) | 发布库、发布 CLI、独立模块 | 独立示例、首页程序和两个业务脚本逐项核对。 |
+| [版本变化](../CHANGELOG.md) | 记录版本及实现边界 | 对照 0.1.0 和 0.2.0，按首页安装 0.2.0 并检查版本。 |
+| [安装与复用](../integration/consumer.ps1) | 发布库、发布 CLI、独立模块 | 独立示例、首页程序、Moonlog 和两个业务脚本逐项核对。 |
 | [投递与恢复](../integration/result.md) | 重启、延迟、吞吐、队列、RSS | 24 小时投递与服务端故障分别测量。重启时在途日志可能重复。 |
 | [授权](../LICENSE) | 项目清单、依赖声明与参考范围 | 核对根模块、直接依赖及参考来源，详见上节。 |
 

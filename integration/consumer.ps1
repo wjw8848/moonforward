@@ -48,6 +48,10 @@ test "$(moonforward --version)" = "moonforward $version"
 cd /examples/batch-import
 sh run.sh
 sh ../ops-alerts/run.sh
+cp -r /examples/moonlog /tmp/moonlog
+cd /tmp/moonlog
+moon run --target native . > /tmp/checkout.jsonl
+moonforward 127.0.0.1:24224 moonforward.checkout /tmp/checkout.jsonl
 awk 'BEGIN { for(i=1;i<=10000;i++) printf "{\"seq\":%d,\"source\":\"registry\"}\n",i }' >/tmp/events.jsonl
 moonforward 127.0.0.1:24224 moonforward.registry /tmp/events.jsonl
 '@
@@ -57,11 +61,16 @@ moonforward 127.0.0.1:24224 moonforward.registry /tmp/events.jsonl
     $registryVersion = $Matches[1]
     $outputs = docker run --rm --network "container:$receiver" --mount "type=bind,source=$examples,target=/examples,readonly" --entrypoint sh $image -eu -c $scenarios -- $registryVersion
     $totals = @($outputs | Where-Object { "$_".StartsWith('{') } | ForEach-Object { "$_" | ConvertFrom-Json })
-    if ($totals.Count -ne 3 -or $totals[0].acknowledged -ne 2 -or $totals[1].acknowledged -ne 2 -or $totals[2].acknowledged -ne 10000 -or @($totals | Where-Object { $_.pending -ne 0 }).Count) {
+    if ($totals.Count -ne 4 -or $totals[0].acknowledged -ne 2 -or $totals[1].acknowledged -ne 2 -or $totals[2].acknowledged -ne 1 -or $totals[3].acknowledged -ne 10000 -or @($totals | Where-Object { $_.pending -ne 0 }).Count) {
         throw "Unexpected scenario totals $outputs"
     }
     docker stop --timeout 8 $receiver | Out-Null
     $logs = @(docker logs $receiver 2>&1)
+    $checkout = @($logs | Where-Object { "$_" -match '^\[\d+\] moonforward\.checkout: ' })
+    if ($checkout.Count -ne 1 -or $checkout[0] -cnotmatch '"level"=>40, "time"=>1766000000123, "pid"=>0, "hostname"=>"", "elapsed_ms"=>1200, "msg"=>"slow payment"') {
+        throw "Unexpected moonlog record: $checkout"
+    }
+    Write-Output 'PASS moonlog warning preserved level, timestamp, duration and message'
     $seq = 0
     foreach ($line in $logs) {
         if ("$line" -match '^\[\d+\] moonforward\.registry: ') {

@@ -1,5 +1,21 @@
 # 投递与验收验证
 
+## 2026-12-26 发布包与独立应用
+
+Windows PowerShell 7、Docker Desktop Linux 容器、Moon 0.1.20261207。全新克隆 v0.2.0 后，旧版 consumer 脚本在存在旧索引的镜像中找不到刚发布的包。主分支从 b02d37b 开始在解析依赖前刷新索引。复查使用 main 上的脚本和 Mooncakes 0.2.0。
+
+执行 `pwsh -NoProfile -File integration/consumer.ps1`。发布库和本地源码各确认 3 条请求及 1 条 README 示例。独立安装 CLI 后核对版本，Fluent Bit 4.2.3 收到两条订单、两条告警、1 条 Moonlog 记录和 10,000 个有序 ID。Moonlog 记录的 level 为 40、elapsed_ms 为 1200，原始毫秒字段和消息与输入相符。
+
+## 2026-12-26 持续拒绝连接后恢复
+
+在 verify.ps1 构建的 Linux 镜像中运行下列命令。脚本绑定回环端口，等待 180 秒才开始监听，随后模拟 Forward 接收端逐帧回复 ACK。每 100 ms 写入 100 条相同的探测记录，使用 reject、单条 Message 和一次重试。这里核对帧数和发送端计数，唯一业务 ID 的核验见下方长测。
+
+```powershell
+docker run --rm -v "${PWD}/integration/outage.py:/outage.py:ro" --entrypoint python3 moonforward-smoke:local /outage.py
+```
+
+共尝试 179,100 条，拒绝 177,475 条，接纳 1,625 条。连接重试耗尽导致 1,593 条失败，恢复后确认 32 条，pending、uncertain 和 dropped 均为 0。CLI 因拒绝和失败返回 1，脚本核对账目后返回 0。队列峰值 32 条 / 512 字节，在途峰值 1 条 / 16 字节，分别受限于 32 条 / 4096 字节和 1 条 / 512 字节。发送进程 RSS 采样峰值和末值均为 3200 KiB。CI 将断连时间缩短到 5 秒，具体拒绝数取决于调度和重试抖动。
+
 ## 2026-12-25 吞吐与 ACK 延迟复测
 
 本次环境为 AMD Ryzen 7 8845H、Docker Desktop Linux x86_64（16 个逻辑 CPU，容器引擎可用内存约 15.3 GiB）、Debian 12、MoonBit Native 0.1.20261207 debug、Fluent Bit 4.2.3。发送端和接收端共享网络命名空间。两组启用 ACK。下表取同机各一次运行。
@@ -108,7 +124,7 @@ CLI 通过标准输入读取两条日志，确认 2 条，关闭后待处理数�
 
 每约 200 ms 读取发送进程的 `/proc/<pid>/status` 中的 `VmRSS`，共 589 个样本。启动阶段首样本为 256 KiB，第 10 个样本、采样峰值和末样本均为 3328 KiB。该短测仅采样发送进程。
 
-## 独立 MoonBit 调用方验证
+## 2026-12-23 独立 MoonBit 调用方验证（历史版本 0.1.0）
 
 运行 `pwsh -NoProfile -File integration/consumer.ps1`。脚本在独立目录分别使用 Mooncakes 的 `wjw8848/moonforward@0.1.0` 和通过 `moon.work` 引入的当前源码。每种依赖都先运行请求日志示例，再从 README 提取 MoonBit 代码块，替换入口并重新编译运行。
 

@@ -4,7 +4,7 @@
 
 MoonBit Native 的 Fluent Forward v1 日志投递库和 JSON Lines 命令行工具。适合把 Web 请求日志、批处理结果和运维事件送入可信网络内已有的 Fluent Bit 或 Fluentd。
 
-默认启用 ACK。接收端收到日志后，如果 ACK 在途中丢失，客户端重试可能产生重复记录。ACK 只表示接收端确认，不能证明日志已持久化。队列保存在内存中，重试次数有限。详见[投递语义与失败计数](docs/delivery.md)。
+CLI 和 `@tcp.Config::defaults` 默认启用 ACK。单次调用 `@tcp.send` 默认只等待 TCP 写入，需显式传入 `ack=true` 才等待确认。接收端收到日志后，如果 ACK 在途中丢失，客户端重试可能产生重复记录。ACK 只表示接收端确认，不能证明日志已持久化。队列保存在内存中，重试次数有限。详见[投递语义与失败计数](docs/delivery.md)。
 
 | 版本 | 如何使用 | 功能范围 |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ MoonBit Native 的 Fluent Forward v1 日志投递库和 JSON Lines 命令行工�
 
 **ACK 丢失时会怎样？** [接收端重启实测](integration/inflight.ps1)保留了同一个事件的两份接收记录，发送端报告一次重试和一次确认。用 `pwsh -NoProfile -File integration/inflight.ps1` 可单独复现。
 
-三个应用示例包括 [Web 请求](examples/request-logging/)、[批量导入订单](examples/batch-import/)和[磁盘告警](examples/ops-alerts/)。[使用指南](docs/guide.md)列出了命令和预期结果。
+应用示例包括 [Web 请求](examples/request-logging/)、[批量导入订单](examples/batch-import/)、[磁盘告警](examples/ops-alerts/)和 [Moonlog 结构化日志](examples/moonlog/)。[使用指南](docs/guide.md)列出了命令和预期结果。
 
 ## 快速复现
 
@@ -34,7 +34,7 @@ PASS FluentBit delivered and acknowledged all five events
 PASS Fluentd delivered and acknowledged all five events
 ```
 
-追加 `-IncludeIPv6` 可在独立网络中检查 IPv6 投递。也可直接查看 [GitHub Actions 运行日志](https://github.com/wjw8848/moonforward/actions/workflows/check.yml)和[实测记录](integration/result.md)。
+追加 `-IncludeIPv6` 可在独立网络中检查 IPv6 投递。接着执行 `pwsh -NoProfile -File integration/consumer.ps1 -SkipBuild`，可验证从 Mooncakes 安装的 0.2.0 和四个应用示例。请使用 main 分支的脚本，旧标签 v0.2.0 的脚本可能从缓存索引读取到旧版包列表。也可直接查看 [GitHub Actions 运行日志](https://github.com/wjw8848/moonforward/actions/workflows/check.yml)和[实测记录](integration/result.md)。
 
 ### 故障恢复与性能复现
 

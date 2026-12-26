@@ -4,6 +4,8 @@
 
 MoonForward sends structured MoonBit events and JSON Lines to an existing Fluent Bit or Fluentd Forward input over plain TCP. Use a trusted network. Each client uses a single tag and an in-memory queue and retries a finite number of times. If an ACK gets lost, the receiver can see the same event twice. Use an application event ID for deduplication.
 
+The CLI and `@tcp.Config::defaults` enable ACK by default. For a single frame, `@tcp.send` returns after the local write unless you pass `ack=true`.
+
 ## Try both receivers
 
 With Git, Docker running Linux containers and PowerShell 7.4+, run the following in a fresh directory. The build downloads MoonBit, its dependencies and receiver images.
@@ -15,7 +17,7 @@ pwsh -NoProfile -File integration/verify.ps1 -Receiver Both
 pwsh -NoProfile -File integration/consumer.ps1 -SkipBuild
 ```
 
-Expect five verified events per receiver in three frames. The consumer check builds an independent MoonBit app against Mooncakes and local source, runs the Chinese README example and checks 10,000 sequential IDs from the installed CLI.
+Expect five verified events per receiver in three frames. The consumer check builds an independent MoonBit app against Mooncakes and local source, runs the Chinese README example and checks 10,000 sequential IDs from the installed CLI. It also checks a [Moonlog warning](examples/moonlog/) at Fluent Bit. Use the scripts on main to refresh cached registry indexes before resolving 0.2.0.
 
 ## Use an existing receiver
 

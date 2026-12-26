@@ -1,0 +1,7 @@
+import {
+  "moonbitstack/moonlog",
+}
+
+supported_targets = "+native"
+
+pkgtype(kind: "executable")
