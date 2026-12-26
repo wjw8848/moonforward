@@ -5,7 +5,7 @@
 ```bash
 set -eo pipefail
 moon update
-moon install wjw8848/moonforward/cmd/moonforward@0.2.0
+moon install wjw8848/moonforward/cmd/moonforward@0.2.1
 cd examples/moonlog
 moon run --target native . | moonforward 127.0.0.1:24224 moonforward.checkout
 ```

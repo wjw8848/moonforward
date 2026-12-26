@@ -4,7 +4,7 @@ Web 应用通常已经有日志框架。保留它的级别、过滤和上下文�
 
 ## 三个可运行场景
 
-先在 127.0.0.1 的 24224 端口准备 Forward 输入。目录均相对仓库根目录。使用 Docker 时可直接运行 `pwsh -NoProfile -File integration/consumer.ps1`，脚本会创建临时接收端并核对实际数据。
+先在 127.0.0.1 的 24224 端口准备 Forward 输入。目录均相对仓库根目录。使用 Docker 时可直接运行 `pwsh -NoProfile -File integration/consumer.ps1 -SourceOnly`，脚本会创建临时接收端并核对实际数据。
 
 | 场景 | 操作 | 核对内容 |
 | --- | --- | --- |

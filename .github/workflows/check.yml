@@ -3,12 +3,42 @@ name: MoonForward checks
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      source_only:
+        description: Test a candidate before publication
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Test Native with MSVC and exercise the release CLI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          Invoke-RestMethod https://cli.moonbitlang.com/install/powershell.ps1 | Invoke-Expression
+          $env:Path = "$env:USERPROFILE\.moon\bin;$env:Path"
+          $tools = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$tools) { throw 'MSVC not found' }
+          Import-Module "$tools\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $tools -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          moon update
+          moon test --target native
+          moon build --target native --release cmd/moonforward
+          python integration/input_limits.py _build/native/release/build/cmd/moonforward/moonforward.exe
+
   native:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -28,20 +58,26 @@ jobs:
       - name: Verify sustained delivery and collect sender RSS
         shell: pwsh
         run: ./integration/soak.ps1 -Rounds 4 -EventsPerRound 64 -SkipBuild
-      - name: Verify an independent MoonBit consumer against Mooncakes and local source
+      - name: Verify example and CLI versions (install from Mooncakes on tags or manual runs)
         shell: pwsh
-        run: ./integration/consumer.ps1 -SkipBuild
+        env:
+          SOURCE_ONLY: ${{ inputs.source_only == true || github.event_name == 'pull_request' || github.ref_type == 'branch' && github.event_name == 'push' }}
+        run: ./integration/consumer.ps1 -SkipBuild -SourceOnly:([bool]::Parse($env:SOURCE_ONLY))
       - name: Exercise the ACK latency measurement
         shell: pwsh
         run: ./integration/latency.ps1 -Samples 20 -SkipBuild
       - name: Cross-check frames with Ruby MessagePack
         shell: pwsh
         run: ./integration/contract.ps1 -SkipBuild
-      - name: Require 90 percent core line coverage
+      - name: Require 95 percent core line coverage
         run: docker run --rm -v "$PWD/integration/coverage.sh:/coverage.sh:ro" --entrypoint sh moonforward-smoke:local /coverage.sh
       - name: Inject stale ACKs and mid-frame disconnects
         run: docker run --rm -v "$PWD/integration/cli_faults.py:/faults.py:ro" --entrypoint python3 moonforward-smoke:local /faults.py
       - name: Saturate the queue during connection refusals and verify recovery
         run: docker run --rm -v "$PWD/integration/outage.py:/outage.py:ro" --entrypoint python3 moonforward-smoke:local /outage.py 5
+      - name: Test portable protocol on Wasm GC
+        run: docker run --rm --entrypoint moon moonforward-smoke:local test --target wasm-gc .
+      - name: Exercise JSON depth and CLI diagnostics
+        run: docker run --rm -v "$PWD/integration/input_limits.py:/limits.py:ro" --entrypoint python3 moonforward-smoke:local /limits.py /work/_build/native/debug/build/cmd/moonforward/moonforward.exe
       - name: Check formatting
         run: docker run --rm --entrypoint moon moonforward-smoke:local fmt --check

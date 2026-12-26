@@ -1,4 +1,4 @@
-param([switch] $SkipBuild)
+param([switch] $SkipBuild, [switch] $SourceOnly)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -34,7 +34,9 @@ moon fmt --check .
 moon check --target native --deny-warn .
 moon run --target native .
 '@
-    foreach ($mode in @('registry', 'local')) {
+    $modes = @('local')
+    if (!$SourceOnly) { $modes = @('registry', 'local') }
+    foreach ($mode in $modes) {
         $output = docker run --rm --network "container:$receiver" --mount "type=bind,source=$example,target=/example,readonly" --mount "type=bind,source=$readme,target=/README.md,readonly" --entrypoint sh $image -eu -c $script -- $mode
         if ($output -notcontains 'Acknowledged 3/3 request logs') { throw "Failed example for $mode : $output" }
         if ($output -notcontains 'Acknowledged req-42') { throw "Failed README for $mode : $output" }
@@ -43,7 +45,12 @@ moon run --target native .
     $scenarios = @'
 version=$1
 moon update
-moon install "wjw8848/moonforward/cmd/moonforward@$version"
+if [ "$2" = source ]; then
+    export PATH="/tmp:$PATH"
+    ln -s /work/_build/native/debug/build/cmd/moonforward/moonforward.exe /tmp/moonforward
+else
+    moon install "wjw8848/moonforward/cmd/moonforward@$version"
+fi
 test "$(moonforward --version)" = "moonforward $version"
 cd /examples/batch-import
 sh run.sh
@@ -59,7 +66,16 @@ moonforward 127.0.0.1:24224 moonforward.registry /tmp/events.jsonl
     $module = Get-Content -LiteralPath (Join-Path $example 'moon.mod') -Raw
     if ($module -notmatch '"wjw8848/moonforward@(\d+\.\d+\.\d+)"') { throw 'Expected a pinned Mooncakes dependency' }
     $registryVersion = $Matches[1]
-    $outputs = docker run --rm --network "container:$receiver" --mount "type=bind,source=$examples,target=/examples,readonly" --entrypoint sh $image -eu -c $scenarios -- $registryVersion
+    $cliMode = if ($SourceOnly) { 'source' } else { 'registry' }
+    $manifest = Get-Content -LiteralPath (Join-Path $repo 'moon.mod') -Raw
+    if (!$manifest.Contains('version = "' + $registryVersion + '"')) { throw 'Consumer and module versions differ' }
+    $library = "moon add wjw8848/moonforward@$registryVersion"
+    if (!(Get-Content -LiteralPath $readme -Raw).Contains($library)) { throw 'Incorrect README library version' }
+    foreach ($file in @('README.md', 'README.en.md', 'examples/moonlog/README.md')) {
+        $page = Get-Content -LiteralPath (Join-Path $repo $file) -Raw
+        if (!$page.Contains("moon install wjw8848/moonforward/cmd/moonforward@$registryVersion")) { throw "Incorrect CLI version in $file" }
+    }
+    $outputs = docker run --rm --network "container:$receiver" --mount "type=bind,source=$examples,target=/examples,readonly" --entrypoint sh $image -eu -c $scenarios -- $registryVersion $cliMode
     $totals = @($outputs | Where-Object { "$_".StartsWith('{') } | ForEach-Object { "$_" | ConvertFrom-Json })
     if ($totals.Count -ne 4 -or $totals[0].acknowledged -ne 2 -or $totals[1].acknowledged -ne 2 -or $totals[2].acknowledged -ne 1 -or $totals[3].acknowledged -ne 10000 -or @($totals | Where-Object { $_.pending -ne 0 }).Count) {
         throw "Unexpected scenario totals $outputs"
@@ -82,7 +98,7 @@ moonforward 127.0.0.1:24224 moonforward.registry /tmp/events.jsonl
         }
     }
     if ($seq -ne 10000) { throw "Expected 10000 registry events, got $seq" }
-    Write-Output 'PASS installed CLI delivered 10000 ordered records with timestamps and ACK'
+    Write-Output "PASS $cliMode CLI delivered 10000 ordered records with timestamps and ACK"
     $scenariosReceived = @($logs | ForEach-Object {
         if ("$_" -match 'moonforward\.orders: .*"order"=>"(ord-\d+)".*"amount_cents"=>(\d+).*"sku"=>"(\w+)", "count"=>(\d+)') {
             "$($Matches[1])|$($Matches[2])|$($Matches[3])|$($Matches[4])"
@@ -93,7 +109,7 @@ moonforward 127.0.0.1:24224 moonforward.registry /tmp/events.jsonl
     if (($scenariosReceived -join ',') -cne 'ord-100|1250|tea|2,ord-101|3200|cup|1,warn|91,info|67') {
         throw "Unexpected order or disk records $scenariosReceived"
     }
-    Write-Output 'PASS registry CLI confirmed two orders and two disk alerts'
+    Write-Output "PASS $cliMode CLI confirmed two orders and two disk alerts"
     $events = @($logs | ForEach-Object {
         if ("$_" -match '^\[\d+\] moonforward\.requests: ') {
             "$_" -replace '^\[\d+\] ', ''
@@ -101,16 +117,16 @@ moonforward 127.0.0.1:24224 moonforward.registry /tmp/events.jsonl
             "$($Matches[1])|$($Matches[2])|$($Matches[3])|$($Matches[4])|$($Matches[5])"
         }
     })
-    $expected = @(foreach ($mode in @('registry', 'local')) {
+    $expected = @(foreach ($mode in $modes) {
         "$mode|000000100|req-1|/health|200"
         "$mode|000000200|req-2|/orders|201"
         "$mode|000000300|req-3|/unknown|404"
         'moonforward.requests: [[1766000000.123456789, {}], {"request_id"=>"req-42", "status"=>200}]'
     })
     if ($events.Count -ne $expected.Count -or (Compare-Object $expected $events -CaseSensitive)) {
-        throw "Expected 8 exact consumer logs, got: $events"
+        throw "Expected $($expected.Count) exact consumer logs, got: $events"
     }
-    Write-Output 'PASS Fluent Bit received 6 example records and 2 README records'
+    Write-Output "PASS Fluent Bit received $($expected.Count) exact records via $modes"
 } finally {
     $PSNativeCommandUseErrorActionPreference = $false
     docker rm -f $receiver 2>$null | Out-Null

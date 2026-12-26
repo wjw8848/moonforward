@@ -15,7 +15,7 @@
 ```powershell
 pwsh -NoProfile -File integration/verify.ps1 -Receiver Both
 pwsh -NoProfile -File integration/contract.ps1 -SkipBuild
-pwsh -NoProfile -File integration/consumer.ps1 -SkipBuild
+pwsh -NoProfile -File integration/consumer.ps1 -SkipBuild -SourceOnly
 pwsh -NoProfile -File integration/recovery.ps1 -SkipBuild
 pwsh -NoProfile -File integration/inflight.ps1 -SkipBuild
 docker run --rm -v "${PWD}/integration/cli_faults.py:/faults.py:ro" --entrypoint python3 moonforward-smoke:local /faults.py
@@ -23,6 +23,16 @@ docker run --rm -v "${PWD}/integration/coverage.sh:/coverage.sh:ro" --entrypoint
 ```
 
 协议比对使用 Fluentd 镜像自带的 Ruby MessagePack。它从 TCP 读取原始字节，按预期 ID 和字段逐条验证，再用收到的时间、标签及 chunk 独立编码参考帧，要求字节完全相等。参考实现还生成 ACK。对固定时间的交叉检查由两个真实接收端完成。测试工具里的 Ruby 和 Python 只在集成测试中使用。
+
+在分支推送和拉取请求中，工作流使用 `-SourceOnly`。版本标签与手动触发的工作流默认从 Mooncakes 安装 CLI 和库，并在独立目录核对示例。检查时请核对脚本打印的 source 或 registry。用 `moon test --target wasm-gc .` 验证纯协议包。Windows x64 Native Tools 中用下列命令复跑发布构建。
+
+```powershell
+moon test --target native
+moon build --target native --release cmd/moonforward
+python integration/input_limits.py _build/native/release/build/cmd/moonforward/moonforward.exe
+```
+
+[JSON 输入测试](../integration/input_limits.py)覆盖深层对象、数组、转义字符串、字节边界、非法参数和关闭超时。[独立接收端](../integration/contract.rb)检查三帧的 chunk，模拟缺失和错误 ACK，要求 Demo 在这两种情况下均报错退出。
 
 ## 48 个原始场景
 
@@ -64,7 +74,9 @@ docker run --rm -v "${PWD}/integration/coverage.sh:/coverage.sh:ro" --entrypoint
 
 ## 核心质量门槛
 
-[覆盖率脚本](../integration/coverage.sh)在同一镜像中重新执行带插桩的 Native 测试，打印每个源文件的结果。核心定义为根目录协议包和 tcp 包。测试要求两个包都有可执行行，合计行覆盖率至少 90%。CLI 进程和演示程序在容器中单独运行，集成测试的进程数据没有合入 Native 单测的覆盖率。
+[覆盖率脚本](../integration/coverage.sh)在同一镜像中重新执行带插桩的 Native 测试，打印每个源文件的结果。核心定义为根目录协议包和 tcp 包。测试要求两个包都有可执行行，合计行覆盖率至少 95%。CLI 进程和演示程序在容器中单独运行，集成测试的进程数据没有合入 Native 单测的覆盖率。
+
+2026-12-26 的 0.2.1 结果见[本轮记录](../integration/result.md)。以下保留 0.2.0 的数据供升级对照。
 
 2026-12-25 Linux Native 和 Windows MSVC 各通过 52 项。Linux Native 插桩得到核心库 422/444（95.05%），整个仓库 518/713（72.65%）。独立检查见 [CI 工作流](../.github/workflows/check.yml)。四个生产者并发共 10,000 条与独立 CLI 发送 10,000 条分属两个测试。
 
@@ -104,7 +116,7 @@ docker run --rm -v "${PWD}/integration/coverage.sh:/coverage.sh:ro" --entrypoint
 | --- | --- | --- |
 | [协议、架构与 API](guide.md) | 三种模式、纳秒时间、有界队列、ACK 和有限重试 | 用 Ruby MessagePack 核对 201 条记录。两个真实接收端另验固定时间。 |
 | [命令行](../cmd/moonforward/) | 文件和标准输入，诊断与统计分流 | 空文件、坏行、大文件、部分失败、背压、Ctrl+C 均有断言。 |
-| [版本变化](../CHANGELOG.md) | 记录版本及实现边界 | 对照 0.1.0 和 0.2.0，按首页安装 0.2.0 并检查版本。 |
+| [版本变化](../CHANGELOG.md) | 记录版本及实现边界 | 对照 0.2.0 和 0.2.1，按首页安装 0.2.1 并检查版本。 |
 | [安装与复用](../integration/consumer.ps1) | 发布库、发布 CLI、独立模块 | 独立示例、首页程序、Moonlog 和两个业务脚本逐项核对。 |
 | [投递与恢复](../integration/result.md) | 重启、延迟、吞吐、队列、RSS | 24 小时投递与服务端故障分别测量。重启时在途日志可能重复。 |
 | [授权](../LICENSE) | 项目清单、依赖声明与参考范围 | 核对根模块、直接依赖及参考来源，详见上节。 |

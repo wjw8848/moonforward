@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- Bound JSON Lines input to 128 containers including the root before recursive conversion. A deeper record now reports its line and drains earlier events.
+- Request and validate three chunk ACKs for five demo records. The 0.2.0 demo requested two ACKs covering three records, although it reported all five.
+- Validate configuration before opening files. Missing files and misplaced options exit 2. Prefix a filename beginning with `--` with `./`. Inspect pending after a close timeout (exit 1).
+- Add `Config::validate()` for preflight checks, shared by the CLI and TCP client. Update diagnostics and installation checks for a fresh Mooncakes index.
+
 ## 0.2.0
 
 ### Upgrade from 0.1.0

@@ -1,5 +1,38 @@
 # 投递与验收验证
 
+## 0.2.1 复测记录
+
+Windows x64 使用 MSVC，Linux 使用 Docker Desktop、Native 调试构建和 Fluent Bit 4.2.3。以下是本轮 0.2.1 源码结果。后续按日期排列的历史测量保留当时版本和输入规模。
+
+| 复查内容 | 观测结果 |
+| --- | --- |
+| Native 与 Wasm GC | Windows MSVC 和 Linux 各 54/54，根包 Wasm GC 19/19。核心 428/448（95.54%），全仓插桩 542/743（72.95%）。独立 CLI 和容器进程另计。 |
+| Demo | Fluent Bit、Fluent Bit IPv6、Fluentd 各收齐 5 条，三帧各获一个匹配 ACK。Message 1 条，Forward 2 条，PackedForward 2 条。 |
+| [独立解码](contract.rb) | 检查 Demo 三个 chunk 的唯一性和解码长度。第三帧连接在确认前断开或返回第一帧的旧 ACK 时，进程都以非零退出且没有成功摘要。另核对 CLI 201 条的 MessagePack 字节。 |
+| [异常输入](input_limits.py) | Windows Release 和 Linux Native 测试了 128/129 层、五千及四万层、混合数组对象、转义和截断。超深行报告行号，退出 2。前一条停在等待 ACK 时，第二行错误和排空超时同时可见，退出 1、pending 为 1。 |
+| [故障恢复](recovery.ps1) | 3 条确认、1 条拒绝、pending 为 0。[在途重启](inflight.ps1)复现 ID 701 收到两次、客户端确认一次。 |
+| [持续断线](outage.py) | 180 秒内输入 178,900 条，拒绝 177,279 条，失败 1,588 条，恢复后确认 33 条，待处理为 0。队列峰值 32，在途峰值 1，RSS 采样峰值 3200 KiB。 |
+| [持续批量](soak.ps1) | 每轮 1000 条共 120 轮，每轮间隔 1 秒，核对 120,000 个 ID。RSS 峰值及末值 3456 KiB，耗时 120.16 秒。 |
+| 外部调用 | `consumer.ps1 -SkipBuild -SourceOnly` 编译独立调用方和首页示例，核对 4 条请求记录、订单、磁盘告警、Moonlog 警告和 10,000 条顺序记录。发布包安装须另跑默认模式。 |
+
+### 吞吐与延迟
+
+同一台 Windows 主机的 Docker Desktop Linux 容器。本轮沿用下方 12 月 25 日的 benchmark 和 latency 实现，吞吐改用 100,000 条。两个模式逐条核对 ID，重试均为零。各模式预热 10 批，随后按批计时 500 次，延迟单位为微秒。
+
+| 模式 | 总耗时 | 条/秒 | P50 | P95 | P99 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Message 单条 | 16.159 s | 6,188 | 143.944 | 221.889 | 268.632 |
+| PackedForward 吞吐批次上限 128、延迟批次 64 | 1.346 s | 74,272 | 222.484 | 352.206 | 449.120 |
+
+整改前以相同事件数运行一次，Message 为 6,287 条/秒，PackedForward 为 76,413 条/秒。本次各低约 1.6% 和 2.8%。每组只有一次采样，结果包含容器启动和本机调度开销。下方 24 小时测试为历史版本的间歇投递记录。
+
+```powershell
+pwsh -NoProfile -File integration/benchmark.ps1 -Events 100000
+pwsh -NoProfile -File integration/latency.ps1 -Samples 500 -SkipBuild
+pwsh -NoProfile -File integration/soak.ps1 -Rounds 120 -EventsPerRound 1000 -PauseSeconds 1 -SkipBuild
+docker run --rm -v "${PWD}/integration/input_limits.py:/limits.py:ro" --entrypoint python3 moonforward-smoke:local /limits.py /work/_build/native/debug/build/cmd/moonforward/moonforward.exe
+```
+
 ## 2026-12-26 发布包与独立应用
 
 Windows PowerShell 7、Docker Desktop Linux 容器、Moon 0.1.20261207。全新克隆 v0.2.0 后，旧版 consumer 脚本在存在旧索引的镜像中找不到刚发布的包。主分支从 b02d37b 开始在解析依赖前刷新索引。复查使用 main 上的脚本和 Mooncakes 0.2.0。
@@ -85,7 +118,7 @@ pwsh -NoProfile -File integration/verify.ps1 -Receiver Both
 pwsh -NoProfile -File integration/benchmark.ps1 -Events 10000
 ```
 
-两个接收端均返回三种模式的匹配 ACK。下列是从两个真实接收端分别解析并核验的结果：
+历史更正：当时接收端输出了五条记录。旧 Demo 只有 Message 和 Forward 请求了 ACK，覆盖三条记录。PackedForward 的两条记录仅核对了接收内容。下列是从两个真实接收端分别解析并核验的结果：
 
 ```text
 moonforward.message|1766000000.123456789|1|request complete

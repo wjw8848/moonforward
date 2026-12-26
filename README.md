@@ -8,7 +8,7 @@ CLI 和 `@tcp.Config::defaults` 默认启用 ACK。单次调用 `@tcp.send` 默�
 
 | 版本 | 如何使用 | 功能范围 |
 | --- | --- | --- |
-| [Mooncakes 0.2.0](https://github.com/wjw8848/moonforward/releases/tag/v0.2.0) | 按下方命令安装 | 三种帧、纳秒时间戳、TCP 批量投递、ACK、重试、背压、域名、CLI 参数、Ctrl+C 排空和峰值统计 |
+| [0.2.1 源码](CHANGELOG.md) | 从源码构建和复查 | 三种帧、纳秒时间戳、TCP 批量投递、ACK、重试、背压、域名、CLI 参数、Ctrl+C 排空和峰值统计 |
 | [0.1.0](https://github.com/wjw8848/moonforward/releases/tag/v0.1.0) | 旧项目使用 IP 地址 | [升级说明](CHANGELOG.md)列出新增统计字段、错误类型和输入限制 |
 
 [24 小时长测](integration/result.md)中，脚本逐条核对了 Fluent Bit 输出的 184,448 条日志，ID 无缺失或重复。发送端收到全部 ACK，重试 0 次，进程 RSS 采样峰值为 3.5 MiB。
@@ -27,14 +27,14 @@ cd moonforward
 pwsh -NoProfile -File integration/verify.ps1 -Receiver Both
 ```
 
-脚本构建并测试 Native 程序，通过 Docker 服务名连接 Fluent Bit 4.2.3 和 Fluentd 1.19。每个接收端都要返回 Message、Forward、PackedForward 三帧的 ACK，脚本还会核对接收端输出的日志字段和纳秒时间戳。成功时退出码为 0，输出中包含以下两行。
+脚本构建并测试 Native 程序，通过 Docker 服务名连接 Fluent Bit 4.2.3 和 Fluentd 1.19。每个接收端都要分别确认 Message（1 条）、Forward（2 条）和 PackedForward（2 条），共 3 个匹配的 ACK，脚本还会核对接收端输出的日志字段和纳秒时间戳。成功时退出码为 0，输出中包含以下两行。
 
 ```text
-PASS FluentBit delivered and acknowledged all five events
-PASS Fluentd delivered and acknowledged all five events
+PASS FluentBit verified five events and three matching ACKs
+PASS Fluentd verified five events and three matching ACKs
 ```
 
-追加 `-IncludeIPv6` 可在独立网络中检查 IPv6 投递。接着执行 `pwsh -NoProfile -File integration/consumer.ps1 -SkipBuild`，可验证从 Mooncakes 安装的 0.2.0 和四个应用示例。请使用 main 分支的脚本，旧标签 v0.2.0 的脚本可能从缓存索引读取到旧版包列表。也可直接查看 [GitHub Actions 运行日志](https://github.com/wjw8848/moonforward/actions/workflows/check.yml)和[实测记录](integration/result.md)。
+使用 `-IncludeIPv6` 可加测 IPv6。从源码复查四个示例请执行 `pwsh -NoProfile -File integration/consumer.ps1 -SkipBuild -SourceOnly`。Mooncakes 收录 0.2.1 后，去掉 `-SourceOnly` 可在新环境安装并核验发布包。查看 [CI 日志](https://github.com/wjw8848/moonforward/actions/workflows/check.yml)和[实测数据](integration/result.md)。
 
 ### 故障恢复与性能复现
 
@@ -58,23 +58,31 @@ pwsh -NoProfile -File integration/latency.ps1 -Samples 500
 
 ## 安装和使用
 
-安装后运行 `moonforward --version`，应打印 `moonforward 0.2.0`。
+当前源码为 0.2.1。Mooncakes 收录该版本后可执行下方指定版本的安装命令。
+
+从源码构建可运行 `moon build --target native cmd/moonforward`，程序位于 `_build/native/debug/build/cmd/moonforward/moonforward.exe`。安装后运行 `moonforward --version`，应打印 `moonforward 0.2.1`。
 
 需要 MoonBit Native 工具链。Linux 容器是已验证的环境。Windows 原生构建已用 MSVC 14.44 与 Windows SDK 10.0.26100 验证。请从 Visual Studio 的 x64 Native Tools 命令行执行；MinGW 不支持本项目采用的异步依赖。使用较新的 GCC 时如果遇到 `posix_spawn_file_actions_addchdir_np` 未声明，参考 [Dockerfile 中的编译器配置](integration/Dockerfile)。
 
 ```sh
 # 在已有 MoonBit 模块中引入库
 moon update
-moon add wjw8848/moonforward@0.2.0
+moon add wjw8848/moonforward@0.2.1
 
 # 单独安装 CLI，以下示例使用 POSIX shell，需先在本机开启 Forward 输入
-moon install wjw8848/moonforward/cmd/moonforward@0.2.0
+moon install wjw8848/moonforward/cmd/moonforward@0.2.1
 printf '%s\n' '{"id":1,"status":200}' | moonforward 127.0.0.1:24224 app.requests
 printf '%s\n' '{"id":2}' '{"id":3}' > results.jsonl
 moonforward --mode=forward 127.0.0.1:24224 app.jobs results.jsonl
 ```
 
-0.2.0 接受 IPv4 地址、方括号内的 IPv6 地址以及域名或容器服务名，例如 `fluent-bit:24224`。CLI 默认启用 ACK 和 PackedForward。输入行必须是 UTF-8 JSON 对象，每行在 LF 之前最多 256 KiB。支持 CRLF 和无末尾换行的最后一条记录。遇到无效行时报告行号，停止读取并尝试投递此前已入队的事件。CLI 用当前系统时间为事件打时间戳，系统时钟精度为毫秒。统计写到 stdout，诊断写到 stderr。统计中 64 位整数使用十进制字符串，以免 JSON 使用者丢失精度。退出码 `0` 为成功，`1` 为连接、投递或关闭失败，`2` 为用法或 JSON Lines 输入错误。
+0.2.1 接受 IPv4 地址、方括号内的 IPv6 地址以及域名或容器服务名，例如 `fluent-bit:24224`。CLI 默认启用 ACK 和 PackedForward。输入行必须是 UTF-8 JSON 对象，每行在 LF 之前最多 256 KiB。支持 CRLF 和无末尾换行的最后一条记录。遇到无效行时报告行号，停止读取并尝试投递此前已入队的事件。CLI 用当前系统时间为事件打时间戳，系统时钟精度为毫秒。统计写到 stdout，诊断写到 stderr。统计中 64 位整数使用十进制字符串，以免 JSON 使用者丢失精度。退出码 `0` 为成功，`1` 为连接、投递或关闭失败，`2` 为用法或 JSON Lines 输入错误。
+
+### 输入限制和退出状态
+
+根对象计为第 1 层，数组和对象合计最多 128 层。空行、UTF-8 BOM、重复键和超限记录会触发输入错误。标签限定 1 至 1024 个 UTF-8 字节。选项写在地址前，以 `--` 开头的文件名可加 `./` 前缀。默认批次上限为 524288 字节，降低队列预算时请同步设置批次上限。
+
+打开文件失败、JSON 无效或单条编码超过批次上限时退出 2。单条超限会增加 rejected 并停止读取。关闭超时优先返回 1，此时同时检查 stderr 的输入诊断和 stdout 的 pending。用法错误或文件打开失败时还没有发送统计。
 
 ### 调整 CLI 投递策略
 
@@ -90,7 +98,7 @@ moon run cmd/moonforward --target native -- \
 
 队列满时，CLI 默认 `--backpressure=wait`，有空位后才继续读入。`reject` 跳过无法入队的新记录，`drop-oldest` 淘汰最旧的待发记录。后两种策略继续读取其余输入，出现拒绝或淘汰时在统计中计数，并返回退出码 1。
 
-0.2.0 CLI 在 Linux 和 Windows 上按 Ctrl+C 会停止读入，并按 `--close-timeout-ms` 尝试排空已接纳日志。结束前会输出统计。在 Linux 容器中运行 CLI 时建议添加 `--init`，以保留正常的中断退出状态。Windows 可从 x64 Native Tools 命令行运行 `pwsh -NoProfile -File integration/windows-interrupt.ps1` 复现两种中断场景，需要 Python 3 和 Docker 的 Linux 容器模式。
+Linux 中断退出码为 130，Windows 控制台中断状态为 `0xC000013A`（3221225786）。脚本应检查 acknowledged、failed、uncertain 和 pending 判断排空结果。0.2.1 CLI 在 Linux 和 Windows 上按 Ctrl+C 会停止读入，并按 `--close-timeout-ms` 尝试排空已接纳日志。结束前会输出统计。在 Linux 容器中运行 CLI 时建议添加 `--init`，以保留正常的中断退出状态。Windows 可从 x64 Native Tools 命令行运行 `pwsh -NoProfile -File integration/windows-interrupt.ps1` 复现两种中断场景，需要 Python 3 和 Docker 的 Linux 容器模式。
 
 ### MoonBit 库
 
