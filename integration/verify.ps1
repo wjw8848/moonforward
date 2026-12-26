@@ -127,7 +127,7 @@ function Test-MoonForwardQueueOverflow {
         if ($result.status -ne 1 -or $null -eq $stats -or $stats.acknowledged -ne 1 -or
             $stats.accepted -ne $expected.accepted -or $stats.rejected -ne $expected.rejected -or
             $stats.dropped -ne $expected.dropped -or $stats.pending -ne 0 -or
-            ($result.lines -join ' ') -notmatch 'queue overflow:') {
+            ($result.lines -join ' ') -notmatch 'queue pressure:') {
             throw "Unexpected overflow result for $policy : $($result.status) $($result.lines)"
         }
         $ids = @(Wait-MoonForwardEventIds $ReceiverName $tag 1)
@@ -201,7 +201,11 @@ function Test-MoonForwardReceiver {
             if (!$literal) { throw 'The receiver did not obtain an IPv6 address.' }
             $target = "[${literal}]:24224"
         }
-        docker run --rm --network $network $image $target
+        $demo = docker run --rm --network $network $image $target
+        $demo
+        if ($demo -notcontains "Received 3 matching ACKs covering 5 events from $target.") {
+            throw "Missing demo ACK summary for $Kind ($demo)"
+        }
         $deadline = [DateTime]::UtcNow.AddSeconds(10)
         do {
             $logs = docker logs $name 2>&1
@@ -213,7 +217,7 @@ function Test-MoonForwardReceiver {
             throw ("Unexpected $Kind events:" + [Environment]::NewLine + ($logs -join [Environment]::NewLine))
         }
         $events
-        Write-Output "PASS $Kind delivered and acknowledged all five events"
+        Write-Output "PASS $Kind verified five events and three matching ACKs"
         if ($Kind -in @('FluentBit', 'FluentBitIPv6')) {
             $cli = '/work/_build/native/debug/build/cmd/moonforward/moonforward.exe'
             $json = '{"id":101}', '{"id":102}' | docker run -i --rm --network $network --entrypoint $cli $image --batch-events=1 --batch-bytes=128 --queue-events=1 --queue-bytes=256 --flush-ms=0 --timeout-ms=2000 --retries=0 --close-timeout-ms=5000 $target moonforward.cli

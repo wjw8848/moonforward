@@ -1,22 +1,23 @@
 ///|
 let usage : String =
-  #| Usage: moonforward [OPTIONS] HOST:PORT TAG [FILE|-]
-  #| Reads UTF-8 JSON Lines from FILE or stdin. Statistics are written to stdout.
+  #|Usage: moonforward [OPTIONS] HOST:PORT TAG [FILE|-]
+  #|Reads UTF-8 JSON Lines from FILE or stdin. Statistics are written to stdout.
   #|
-  #|   --mode=message|forward|packed  Select the wire format (default: packed).
-  #|   --no-ack                       Report local writes without waiting for an ACK.
-  #|   --batch-events=N               Maximum entries per batch.
-  #|   --batch-bytes=N                Maximum encoded entry bytes per batch.
-  #|   --backpressure=wait|reject|drop-oldest
-  #|                                  Action when the queue is full (default: wait).
-  #|   --queue-events=N               Maximum entries waiting in the queue.
-  #|   --queue-bytes=N                Maximum encoded entry bytes waiting in the queue.
-  #|   --flush-ms=N                   Send a partial batch after N ms (0 sends immediately).
-  #|   --timeout-ms=N                 Timeout per connection/write/ACK attempt.
-  #|   --retries=N                    Retry attempts after the initial one (0 disables retries).
-  #|   --close-timeout-ms=N           Deadline for draining at end of input.
-  #|   --help, -h                     Show this help.
-  #|   --version                      Show the version.
+  #|TAG must contain 1 to 1024 UTF-8 bytes. Use --help or --version alone.
+  #|  --mode=message|forward|packed  Select the wire format (default: packed).
+  #|  --no-ack                       Report local writes without waiting for an ACK.
+  #|  --batch-events=N               Maximum entries per batch.
+  #|  --batch-bytes=N                Maximum encoded entry bytes per batch.
+  #|  --backpressure=wait|reject|drop-oldest
+  #|                                 Action when the queue is full (default: wait).
+  #|  --queue-events=N               Maximum entries waiting in the queue.
+  #|  --queue-bytes=N                Maximum encoded entry bytes waiting in the queue.
+  #|  --flush-ms=N                   Send a partial batch after N ms (0 sends immediately).
+  #|  --timeout-ms=N                 Timeout per connection/write/ACK attempt.
+  #|  --retries=N                    Retry attempts after the initial one (0 disables retries).
+  #|  --close-timeout-ms=N           Deadline for draining at end of input.
+  #|  --help, -h                     Show this help.
+  #|  --version                      Show the version.
 
 ///|
 suberror UsageError {
@@ -100,13 +101,17 @@ fn parse_options(
   args : ArrayView[String],
 ) -> (@tcp.Config, String) raise UsageError {
   let mut config = @tcp.Config::defaults("", "")
+  let mut literal = false
   let mut index = 0
   while index < args.length() {
     match args[index] {
       "--" => {
+        literal = true
         index += 1
         break
       }
+      "--help" | "-h" | "--version" =>
+        raise UsageError("use --help or --version alone")
       "--no-ack" => config = { ..config, ack: false, }
       option if option.has_prefix("--") => config = apply_option(config, option)
       _ => break
@@ -114,10 +119,20 @@ fn parse_options(
     index += 1
   }
   if config.max_batch_bytes > config.max_queue_bytes {
-    raise UsageError("--batch-bytes must be at most --queue-bytes")
+    raise UsageError(
+      "--batch-bytes must be at most --queue-bytes (batch \{config.max_batch_bytes}, queue \{config.max_queue_bytes}). Lower --batch-bytes or increase --queue-bytes",
+    )
   }
   match args[index:] {
+    [_, tag] | [_, tag, _] if !literal && (tag.has_prefix("--") || tag == "-h") =>
+      raise UsageError(
+        "place options before HOST:PORT. Use -- before the address for literal arguments",
+      )
     [address, tag] => ({ ..config, address, tag, }, "-")
+    [_, _, file] if !literal && (file.has_prefix("--") || file == "-h") =>
+      raise UsageError(
+        "place options before HOST:PORT. Use ./ for file names starting with --",
+      )
     [address, tag, file] => ({ ..config, address, tag, }, file)
     _ => raise UsageError("expected HOST:PORT TAG and optionally FILE or -")
   }

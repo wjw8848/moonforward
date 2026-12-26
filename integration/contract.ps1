@@ -13,6 +13,17 @@ try {
         if ([DateTime]::UtcNow -gt $deadline) { throw 'Reference decoder did not start' }
         Start-Sleep -Milliseconds 200
     }
+    foreach ($scenario in @('ok','missing','wrong')) {
+        $run = & {
+            $PSNativeCommandUseErrorActionPreference = $false
+            $lines = docker run --rm --network "container:$receiver" $image 127.0.0.1:24224 2>&1
+            @{ status = $LASTEXITCODE; summary = "$lines" -match 'Received 3 matching ACKs covering 5 events' }
+        }
+        if ($run.status -in @(125,126,127)) { throw "Docker could not start the demo" }
+        if (($scenario -eq 'ok') -ne ($run.status -eq 0) -or ($scenario -eq 'ok') -ne $run.summary) {
+            throw "Unexpected demo result for $scenario exit $($run.status)"
+        }
+    }
     foreach ($mode in @('message','forward','packed')) {
         $count = if ($mode -eq 'message') { 1 } else { 100 }
         $records = 0..($count - 1) | ForEach-Object {

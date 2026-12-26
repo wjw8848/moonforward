@@ -65,3 +65,19 @@ test "rejects malformed UTF-8 and duplicate JSON object keys" {
   assert_true(malformed is Err(_))
   assert_true(duplicate is Err(_))
 }
+
+///|
+test "JSONL counts the root and ignores delimiters in escaped strings" {
+  let quoted = Json::string("[{\\\"".repeat(300)).stringify()
+  let edge = "{\"x\":" + "[".repeat(127) + quoted + "]".repeat(127) + "}"
+  ignore(parse_record(@utf8.encode(edge)[:]))
+  for n in [128, 5000, 40000] {
+    for (prefix, suffix) in [("[", "]"), ("{\"a\":", "}")] {
+      let line = "{\"k\":" + prefix.repeat(n) + "0" + suffix.repeat(n) + "}"
+      let result = Ok(parse_record(@utf8.encode(line)[:])) catch {
+        err => Err(err)
+      }
+      assert_true(result is Err(TooDeep))
+    }
+  }
+}

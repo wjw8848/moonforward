@@ -37,6 +37,7 @@ async fn main {
     "moonforward.packed",
     [request, worker],
     mode=PackedForward,
+    ack=true,
   )
-  println("Received ACKs for 5 events in 3 frames to \{address}.")
+  println("Received 3 matching ACKs covering 5 events from \{address}.")
 }

@@ -91,9 +91,7 @@ struct Client {
 }
 
 ///|
-/// Runs a client and its single sender task. On normal return, drains the
-/// queue within the configured close deadline.
-pub async fn[R] with_client(config : Config, body : async (Client) -> R) -> R {
+fn Config::checked_endpoint(config : Config) -> Endpoint raise {
   if config.tag.is_empty() ||
     config.tag.length() > 1024 ||
     @utf8.encode(config.tag).length() > 1024 ||
@@ -108,9 +106,23 @@ pub async fn[R] with_client(config : Config, body : async (Client) -> R) -> R {
     config.close_timeout_ms <= 0 {
     raise InvalidConfig
   }
+  Endpoint::parse(config.address)
+}
+
+///|
+/// Checks configuration and endpoint syntax without opening a connection.
+pub fn Config::validate(config : Config) -> Unit raise {
+  ignore(config.checked_endpoint())
+}
+
+///|
+/// Runs a client and its single sender task. On normal return, drains the
+/// queue within the configured close deadline.
+pub async fn[R] with_client(config : Config, body : async (Client) -> R) -> R {
+  let peer = config.checked_endpoint()
   let client : Client = {
     config,
-    peer: Endpoint::parse(config.address),
+    peer,
     queue: @deque.Deque([]),
     changed: @cond_var.Cond(),
     queue_bytes: 0,

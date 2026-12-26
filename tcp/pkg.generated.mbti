@@ -65,6 +65,7 @@ pub(all) struct Config {
   backpressure : Backpressure
 }
 pub fn Config::defaults(String, String) -> Self
+pub fn Config::validate(Self) -> Unit raise
 
 #derive(@json.ToJson)
 pub struct Stats {

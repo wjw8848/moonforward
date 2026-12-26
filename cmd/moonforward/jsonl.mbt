@@ -1,5 +1,7 @@
 ///|
 suberror InputError {
+  BadJson(String)
+  TooDeep
   ExpectedObject
   NumberOutOfRange
   InvalidLine(Int64, String)
@@ -43,9 +45,43 @@ fn record_from_json(
 
 ///|
 fn parse_record(line : BytesView) -> Map[String, @protocol.Value] raise {
+  // Reject excessive depth before JSON allocation and recursive conversion.
+  let mut depth = 0
+  let mut quoted = false
+  let mut escaped = false
+  for byte in line {
+    if escaped {
+      escaped = false
+    } else if quoted && byte == b'\\' {
+      escaped = true
+    } else if byte == b'"' {
+      quoted = !quoted
+    } else if !quoted {
+      if byte == b'{' || byte == b'[' {
+        depth += 1
+        if depth > 128 {
+          raise TooDeep
+        }
+      } else if byte == b'}' || byte == b']' {
+        if depth == 0 {
+          raise ExpectedObject
+        }
+        depth -= 1
+      }
+    }
+  }
   let text = @utf8.decode(line)
-  match
-    @json.parse(text, reject_duplicate_keys=true, preserve_number_repr=true) {
+  let parsed = @json.parse(
+    text,
+    reject_duplicate_keys=true,
+    preserve_number_repr=true,
+  ) catch {
+    err =>
+      raise BadJson(
+        err.to_string().replace(old="at line 1, column", new="at column"),
+      )
+  }
+  match parsed {
     Object(fields) => record_from_json(fields)
     _ => raise ExpectedObject
   }
@@ -58,7 +94,11 @@ async fn enqueue_line(
   line : Int64,
 ) -> Unit {
   let record = parse_record(bytes) catch {
-    err => raise InvalidLine(line, err.to_string())
+    BadJson(detail) => raise InvalidLine(line, detail)
+    TooDeep => raise InvalidLine(line, "JSON nesting exceeds 128 containers")
+    ExpectedObject => raise InvalidLine(line, "expected a JSON object")
+    NumberOutOfRange => raise InvalidLine(line, "number out of range")
+    _ => raise InvalidLine(line, "invalid UTF-8")
   }
   let now = @env.now()
   let timestamp : @protocol.Timestamp = if now / 1000UL <= 0xffffffffUL {
@@ -69,7 +109,9 @@ async fn enqueue_line(
   client.enqueue({ time: timestamp, record, }) catch {
     // The client has counted this rejected record. Continue reading input.
     @tcp.QueueFull => ()
-    err => raise InvalidLine(line, err.to_string())
+    @tcp.EventTooLarge =>
+      raise InvalidLine(line, "encoded event exceeds --batch-bytes")
+    _ => raise InvalidLine(line, "event cannot be encoded")
   }
 }
 

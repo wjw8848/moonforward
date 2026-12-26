@@ -4,10 +4,41 @@ require "msgpack"
 require "base64"
 
 server = TCPServer.new("0.0.0.0", 24224)
+
+def accept_frame(server)
+  raise "accept timeout" unless IO.select([server], nil, nil, 30)
+  server.accept
+end
+
 puts "READY"
 STDOUT.flush
-["message", "forward", "packed"].each do |mode|
-  socket = server.accept
+modes = %w[message forward packed]
+# The demo opens one connection per mode. Verify its own wire requests,
+# then deliberately withhold and corrupt the last acknowledgement.
+%w[ok missing wrong].each do |scenario|
+  chunks = []
+  modes.each do |mode|
+    socket = accept_frame(server)
+    begin
+      frame = MessagePack::Unpacker.new(socket, allow_unknown_ext: true).read
+      raise "demo tag" unless frame.first == "moonforward.#{mode}"
+      chunk = frame.last.fetch("chunk")
+      raise "demo chunk" unless Base64.strict_decode64(chunk).bytesize == 16
+      raise "repeated demo chunk" if chunks.include?(chunk)
+      chunks << chunk
+      if mode == "packed"
+        next if scenario == "missing"
+        chunk = chunks.first if scenario == "wrong"
+      end
+      socket.write({"ack" => chunk}.to_msgpack)
+    ensure
+      socket.close
+    end
+  end
+  puts "PASS demo #{scenario}"
+end
+modes.each do |mode|
+  socket = accept_frame(server)
   begin
     decoder = MessagePack::Unpacker.new(allow_unknown_ext: true)
     raw = +''.b

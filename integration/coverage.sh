@@ -9,5 +9,5 @@ awk -F '[: /]+' '
 END {
   if (!protocol || !tcp) exit 1
   printf "Protocol + TCP: %d/%d (%.2f%%)\n", hit, lines, 100 * hit / lines
-  if (hit * 100 < 90 * lines) exit 1
+  if (hit * 100 < 95 * lines) exit 1
 }' /tmp/moonforward-summary

@@ -15,8 +15,10 @@ async fn read_input(client : @tcp.Client, input : &@io.Reader) -> InputStatus {
       @stdio.stderr.write("line \{line}: \{detail}\n")
       InvalidInput
     }
-    err => {
-      @stdio.stderr.write("input: \{err}\n")
+    _ => {
+      @stdio.stderr.write(
+        "input: cannot read JSON Lines. Check file type and permissions\n",
+      )
       InvalidInput
     }
   }
@@ -42,17 +44,20 @@ async fn deliver_input(
     let closed = Ok(client.close()) catch { err => Err(err) }
     let stats = match closed {
       Ok(stats) => stats
-      Err(err) => {
+      Err(_) => {
         if input_status is Interrupted {
-          @stdio.stderr.write("interrupted before draining finished: \{err}\n")
+          @stdio.stderr.write("interrupted before draining finished\n")
         }
         @stdio.stdout.write(@json.to_json(client.stats()).stringify() + "\n")
-        raise err
+        @stdio.stderr.write(
+          "drain failed. Check pending and --close-timeout-ms\n",
+        )
+        return 1
       }
     }
     if stats.rejected > 0L || stats.dropped > 0L {
       @stdio.stderr.write(
-        "queue overflow: \{stats.rejected} rejected, \{stats.dropped} dropped\n",
+        "queue pressure: \{stats.rejected} rejected, \{stats.dropped} dropped\n",
       )
     }
     @stdio.stdout.write(@json.to_json(stats).stringify() + "\n")
@@ -78,7 +83,12 @@ async fn run_sender(config : @tcp.Config, file : String) -> Int32 {
         if file == "-" {
           deliver_input(config, @stdio.stdin, stop)
         } else {
-          let input = @fs.open(file, mode=ReadOnly)
+          let input = @fs.open(file, mode=ReadOnly) catch {
+            _ =>
+              raise UsageError(
+                "cannot open input file \{file} (check path and permissions)",
+              )
+          }
           defer input.close()
           deliver_input(config, input, stop)
         }
@@ -103,11 +113,12 @@ async fn main {
     return
   }
   if args is ["--version"] {
-    println("moonforward 0.2.0")
+    println("moonforward 0.2.1")
     return
   }
   let status = try {
     let (config, file) = parse_options(args)
+    config.validate()
     run_sender(config, file)
   } catch {
     UsageError(detail) => {
@@ -115,17 +126,21 @@ async fn main {
       2
     }
     @tcp.InvalidConfig => {
-      @stdio.stderr.write("invalid client configuration or tag\n")
+      @stdio.stderr.write(
+        "invalid client configuration. Tag must contain 1 to 1024 UTF-8 bytes\n",
+      )
       2
     }
     @tcp.InvalidEndpoint(address) => {
       @stdio.stderr.write(
-        "invalid endpoint \{address}; use HOST:PORT or [IPv6]:PORT\n",
+        "invalid endpoint \{address}. Use HOST:PORT or [IPv6]:PORT\n",
       )
       2
     }
-    err => {
-      @stdio.stderr.write("moonforward: \{err}\n")
+    _ => {
+      @stdio.stderr.write(
+        "moonforward: delivery failed. Check the receiver and timeout settings\n",
+      )
       1
     }
   }

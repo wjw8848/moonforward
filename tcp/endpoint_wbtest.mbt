@@ -45,3 +45,29 @@ async test "one-shot TCP send resolves localhost" {
     })
   })
 }
+
+///|
+test "configuration preflight checks syntax before opening files or connecting" {
+  Config::defaults("logs.example:24224", "service").validate()
+  for
+    address in [
+      "[::1:24224",
+      "[nope]:24224",
+      ":24224",
+      "a..b:1",
+      "127.0.0.1:x",
+      "127.0.0.1:0",
+      "x".repeat(255) + ":1",
+    ] {
+    let result = Ok(Config::defaults(address, "service").validate()) catch {
+      e => Err(e)
+    }
+    assert_true(result is Err(InvalidEndpoint(_)))
+  }
+  let bad_tag = Ok(
+    Config::defaults("localhost:24224", "\u{754c}".repeat(342)).validate(),
+  ) catch {
+    e => Err(e)
+  }
+  assert_true(bad_tag is Err(InvalidConfig))
+}
