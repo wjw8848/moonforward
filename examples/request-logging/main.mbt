@@ -3,6 +3,7 @@ fn request_log(
   id : String,
   path : String,
   status : Int64,
+  duration_ms : Int64,
   nanos : UInt32,
 ) -> @moonforward.Event {
   {
@@ -11,6 +12,7 @@ fn request_log(
       "request_id": Text(id),
       "path": Text(path),
       "status": Integer(status),
+      "duration_ms": Integer(duration_ms),
     },
   }
 }
@@ -26,9 +28,9 @@ async fn main {
     }
   }
   let events = [
-    request_log("req-1", "/health", 200L, 100U),
-    request_log("req-2", "/orders", 201L, 200U),
-    request_log("req-3", "/unknown", 404L, 300U),
+    request_log("req-1", "/health", 200L, 3L, 100U),
+    request_log("req-2", "/orders", 201L, 47L, 200U),
+    request_log("req-3", "/unknown", 404L, 8L, 300U),
   ]
   let config = @tcp.Config::defaults(address, tag)
   let stats = @tcp.with_client(config, client => {

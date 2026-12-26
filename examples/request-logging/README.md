@@ -1,6 +1,6 @@
 # Request logging example
 
-This independent MoonBit module consumes the public MoonForward library from Mooncakes. It sends three sample HTTP request records with request ID, path, status, and EventTime.
+This independent MoonBit module consumes the public MoonForward library from Mooncakes. It sends three sample HTTP request records with request ID, path, status, duration in milliseconds, and EventTime.
 
 With a Fluent Bit or Fluentd Forward input listening on port 24224 and a working MoonBit Native toolchain, run this from the example folder:
 

@@ -24,6 +24,7 @@
 | uncertain | 重试耗尽，至少一次尝试已进入写入阶段 |
 | dropped | 入队后被队列满策略淘汰 |
 | rejected | 因队列已满或单条编码超限被拒绝 |
+| last_error | 最近一次尝试的错误，重试成功后仍可能保留。例如第一次连接中断，第二次收到正确 ACK，仍会看到 ReaderClosed。脚本应结合退出码、acknowledged 和 pending 判断最终结果。 |
 | pending | 仍在队列及发送任务中的事件 |
 | retries | 实际安排的批次重试次数 |
 | peak_queued_events / peak_queued_bytes | 等待发送队列实际达到的最大条数和编码后字节数 |

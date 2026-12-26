@@ -14,14 +14,14 @@ With Git, Docker running Linux containers and PowerShell 7.4+, run the following
 git clone https://github.com/wjw8848/moonforward.git
 cd moonforward
 pwsh -NoProfile -File integration/verify.ps1 -Receiver Both
-pwsh -NoProfile -File integration/consumer.ps1 -SkipBuild -SourceOnly
+pwsh -NoProfile -File integration/consumer.ps1 -SkipBuild
 ```
 
 Expect five verified events per receiver in three frames. The consumer check builds an independent MoonBit app against Mooncakes and local source, runs the Chinese README example and checks 10,000 sequential IDs from the installed CLI. It also checks a [Moonlog warning](examples/moonlog/) at Fluent Bit. Pass `-SourceOnly` to exercise the library and CLI built from this checkout. The demo waits for a matching chunk ACK per frame. The three ACKs cover one, two and two events respectively.
 
 ## Use an existing receiver
 
-Build from this checkout with `moon build --target native cmd/moonforward`. Once Mooncakes lists 0.2.1, use the pinned installation commands below and omit `-SourceOnly` to verify a fresh registry install.
+Build from this checkout with `moon build --target native cmd/moonforward`. [Mooncakes](https://mooncakes.io/docs/wjw8848/moonforward) hosts 0.2.1. The commands above check both the registry and this checkout. See the [live delivery demo](https://github.com/wjw8848/moonforward/actions/workflows/demo.yml).
 
 The following POSIX shell commands need a MoonBit Native toolchain and a Forward listener on loopback. On Windows use the x64 Native Tools command prompt with MSVC and the Windows SDK for Native compilation. The [Docker build](integration/Dockerfile) includes the Linux C compiler settings used in CI.
 

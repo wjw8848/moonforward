@@ -113,14 +113,14 @@ moonforward 127.0.0.1:24224 moonforward.registry /tmp/events.jsonl
     $events = @($logs | ForEach-Object {
         if ("$_" -match '^\[\d+\] moonforward\.requests: ') {
             "$_" -replace '^\[\d+\] ', ''
-        } elseif ("$_" -match '^\[\d+\] moonforward\.consumer\.(registry|local): \[\[1766000000\.(\d+), \{\}\], \{"request_id"=>"(req-\d)", "path"=>"([^"]+)", "status"=>(\d+)\}\]$') {
-            "$($Matches[1])|$($Matches[2])|$($Matches[3])|$($Matches[4])|$($Matches[5])"
+        } elseif ("$_" -match '^\[\d+\] moonforward\.consumer\.(registry|local): \[\[1766000000\.(\d+), \{\}\], \{"request_id"=>"(req-\d)", "path"=>"([^"]+)", "status"=>(\d+), "duration_ms"=>(\d+)\}\]$') {
+            "$($Matches[1])|$($Matches[2])|$($Matches[3])|$($Matches[4])|$($Matches[5])|$($Matches[6])"
         }
     })
     $expected = @(foreach ($mode in $modes) {
-        "$mode|000000100|req-1|/health|200"
-        "$mode|000000200|req-2|/orders|201"
-        "$mode|000000300|req-3|/unknown|404"
+        "$mode|000000100|req-1|/health|200|3"
+        "$mode|000000200|req-2|/orders|201|47"
+        "$mode|000000300|req-3|/unknown|404|8"
         'moonforward.requests: [[1766000000.123456789, {}], {"request_id"=>"req-42", "status"=>200}]'
     })
     if ($events.Count -ne $expected.Count -or (Compare-Object $expected $events -CaseSensitive)) {

@@ -1,0 +1,44 @@
+name: MoonForward delivery demo
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/demo.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Check all three wire formats with Fluent Bit and Fluentd
+        run: |
+          ./integration/verify.ps1 -Receiver Both | Tee-Object receivers.log
+      - name: Install the published library and CLI and verify 10,000 IDs
+        run: |
+          ./integration/consumer.ps1 -SkipBuild | Tee-Object consumer.log
+      - name: Fill the queue while Fluent Bit is offline and restore delivery
+        run: |
+          ./integration/recovery.ps1 -SkipBuild | Tee-Object recovery.log
+      - name: Lose an ACK and observe the duplicate at the receiver
+        run: |
+          ./integration/inflight.ps1 -SkipBuild | Tee-Object inflight.log
+      - name: Show verified delivery results
+        run: |
+          $version = (Select-String -Path moon.mod -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          "## MoonForward $version · $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($file in 'receivers', 'consumer', 'recovery', 'inflight') {
+            "### $file" >> $env:GITHUB_STEP_SUMMARY
+            Get-Content "$file.log" | Where-Object { $_ -match '^PASS ' } | ForEach-Object {
+              "- $_" >> $env:GITHUB_STEP_SUMMARY
+            }
+          }
+          "ID 701 appears twice after a lost ACK. Deduplicate by application event ID when needed." >> $env:GITHUB_STEP_SUMMARY

@@ -15,7 +15,7 @@ Windows x64 使用 MSVC，Linux 使用 Docker Desktop、Native 调试构建和 F
 | [故障恢复](recovery.ps1) | 3 条确认、1 条拒绝、pending 为 0。[在途重启](inflight.ps1)复现 ID 701 收到两次、客户端确认一次。 |
 | [持续断线](outage.py) | 180 秒内输入 178,900 条，拒绝 177,279 条，失败 1,588 条，恢复后确认 33 条，待处理为 0。队列峰值 32，在途峰值 1，RSS 采样峰值 3200 KiB。 |
 | [持续批量](soak.ps1) | 每轮 1000 条共 120 轮，每轮间隔 1 秒，核对 120,000 个 ID。RSS 峰值及末值 3456 KiB，耗时 120.31 秒。 |
-| 外部调用 | `consumer.ps1 -SkipBuild -SourceOnly` 编译独立调用方和首页示例，核对 4 条请求记录、订单、磁盘告警、Moonlog 警告和 10,000 条顺序记录。发布包安装须另跑默认模式。 |
+| 外部调用 | `consumer.ps1 -SkipBuild -SourceOnly` 编译独立调用方和首页示例，核对 4 条请求记录、订单、磁盘告警、Moonlog 警告和 10,000 条顺序记录。默认模式另在新容器下载 Mooncakes 0.2.1，安装 CLI 并编译外部应用。Fluent Bit 核对两种来源合计 8 条请求记录，安装版 CLI 通过 10,000 条顺序检查及三个业务示例。 |
 
 ### 吞吐与延迟
 

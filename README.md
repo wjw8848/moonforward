@@ -1,6 +1,6 @@
 # MoonForward
 
-[English](README.en.md) · [架构、接口、协议与排障](docs/guide.md) · [测试场景索引](docs/verification.md)
+[English](README.en.md) · [架构、接口、协议与排障](docs/guide.md) · [测试场景索引](docs/verification.md) · [在线演示](https://github.com/wjw8848/moonforward/actions/workflows/demo.yml)
 
 MoonBit Native 的 Fluent Forward v1 日志投递库和 JSON Lines 命令行工具。适合把 Web 请求日志、批处理结果和运维事件送入可信网络内已有的 Fluent Bit 或 Fluentd。
 
@@ -8,7 +8,7 @@ CLI 和 `@tcp.Config::defaults` 默认启用 ACK。单次调用 `@tcp.send` 默�
 
 | 版本 | 如何使用 | 功能范围 |
 | --- | --- | --- |
-| [0.2.1 源码](CHANGELOG.md) | 从源码构建和复查 | 三种帧、纳秒时间戳、TCP 批量投递、ACK、重试、背压、域名、CLI 参数、Ctrl+C 排空和峰值统计 |
+| [0.2.1](https://github.com/wjw8848/moonforward/releases/tag/v0.2.1) | [Mooncakes](https://mooncakes.io/docs/wjw8848/moonforward) 或下载 Windows x64 程序 | 三种帧、纳秒时间戳、TCP 批量投递、ACK、重试、背压、域名、CLI 参数、Ctrl+C 排空和峰值统计 |
 | [0.1.0](https://github.com/wjw8848/moonforward/releases/tag/v0.1.0) | 旧项目使用 IP 地址 | [升级说明](CHANGELOG.md)列出新增统计字段、错误类型和输入限制 |
 
 [24 小时长测](integration/result.md)中，脚本逐条核对了 Fluent Bit 输出的 184,448 条日志，ID 无缺失或重复。发送端收到全部 ACK，重试 0 次，进程 RSS 采样峰值为 3.5 MiB。
@@ -34,7 +34,7 @@ PASS FluentBit verified five events and three matching ACKs
 PASS Fluentd verified five events and three matching ACKs
 ```
 
-使用 `-IncludeIPv6` 可加测 IPv6。从源码复查四个示例请执行 `pwsh -NoProfile -File integration/consumer.ps1 -SkipBuild -SourceOnly`。Mooncakes 收录 0.2.1 后，去掉 `-SourceOnly` 可在新环境安装并核验发布包。查看 [CI 日志](https://github.com/wjw8848/moonforward/actions/workflows/check.yml)和[实测数据](integration/result.md)。
+在同一目录执行 `pwsh -NoProfile -File integration/consumer.ps1 -SkipBuild`，脚本会从 Mooncakes 安装 0.2.1，编译独立应用，并逐条核对 10,000 个 ID。仅测试本地源码时加 `-SourceOnly`。在 verify.ps1 的命令末尾可加 `-IncludeIPv6` 复查 IPv6。
 
 ### 故障恢复与性能复现
 
@@ -58,7 +58,7 @@ pwsh -NoProfile -File integration/latency.ps1 -Samples 500
 
 ## 安装和使用
 
-当前源码为 0.2.1。Mooncakes 收录该版本后可执行下方指定版本的安装命令。
+当前稳定版为 [0.2.1](https://github.com/wjw8848/moonforward/releases/tag/v0.2.1)。Windows x64 用户可下载 [CLI](https://github.com/wjw8848/moonforward/releases/download/v0.2.1/moonforward-windows-x64.exe) 和同页的 SHA256SUMS，核对后执行 `.\moonforward-windows-x64.exe --version`。
 
 从源码构建可运行 `moon build --target native cmd/moonforward`，程序位于 `_build/native/debug/build/cmd/moonforward/moonforward.exe`。安装后运行 `moonforward --version`，应打印 `moonforward 0.2.1`。
 
