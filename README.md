@@ -11,7 +11,7 @@ CLI 和 `@tcp.Config::defaults` 默认启用 ACK。单次调用 `@tcp.send` 默�
 | [0.2.1](https://github.com/wjw8848/moonforward/releases/tag/v0.2.1) | [Mooncakes](https://mooncakes.io/docs/wjw8848/moonforward) 或下载 Windows x64 程序 | 三种帧、纳秒时间戳、TCP 批量投递、ACK、重试、背压、域名、CLI 参数、Ctrl+C 排空和峰值统计 |
 | [0.1.0](https://github.com/wjw8848/moonforward/releases/tag/v0.1.0) | 旧项目使用 IP 地址 | [升级说明](CHANGELOG.md)列出新增统计字段、错误类型和输入限制 |
 
-[24 小时长测](integration/result.md)中，脚本逐条核对了 Fluent Bit 输出的 184,448 条日志，ID 无缺失或重复。发送端收到全部 ACK，重试 0 次，进程 RSS 采样峰值为 3.5 MiB。
+0.2.1 在[24 小时间歇投递测试](integration/result.md#soak-021)中每分钟发送 128 条。Fluent Bit 收到 184,448 条，逐条核对 ID 无缺失或重复。发送端收到全部 ACK，重试 0 次，进程 RSS 采样峰值为 3.375 MiB。
 
 **ACK 丢失时会怎样？** [接收端重启实测](integration/inflight.ps1)保留了同一个事件的两份接收记录，发送端报告一次重试和一次确认。用 `pwsh -NoProfile -File integration/inflight.ps1` 可单独复现。
 

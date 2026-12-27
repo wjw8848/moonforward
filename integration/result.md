@@ -30,7 +30,7 @@ Windows x64 使用 MSVC，Linux 使用 Docker Desktop、Native 调试构建和 F
 
 同机对照取 v0.2.0 与 0.2.1 源码，先跑旧版，随后跑新版。旧版只替换脚本里的本地镜像名以隔离构建。吞吐测量中 Message 每批 1 条，PackedForward 每批至多 128 条。延迟测量中两者每批分别为 1、64 条。按相同的 120 轮持续投递脚本，两版都逐条确认 120,000 个 ID，采样 RSS 峰值分别为 3584 和 3456 KiB。
 
-每版各跑一组，吞吐数字含容器启动和主机调度。另一轮 0.2.1 开发构建分别测得 6,188 和 74,272 条/秒。单次测量无法区分机器负载与多一次深度扫描带来的影响。24 小时记录来自下方 12 月 24 日的历史测试。
+每版各跑一组，吞吐数字含容器启动和主机调度。另一轮 0.2.1 开发构建分别测得 6,188 和 74,272 条/秒。单次测量无法区分机器负载与多一次深度扫描带来的影响。0.2.1 的长测见[12 月 27 日记录](#soak-021)。
 
 ```powershell
 pwsh -NoProfile -File integration/benchmark.ps1 -Events 100000
@@ -84,9 +84,31 @@ pwsh -NoProfile -File integration/latency.ps1 -Samples 500 -SkipBuild
 
 运行 `pwsh -NoProfile -File integration/inflight.ps1`。代理先看到了 Fluent Bit 对 ID 701 的 ACK，等 stdout 出现记录后重启接收端，随后丢弃 ACK、断开客户端。重试的帧与首次逐字节相同，第二次 ACK 转交给客户端。接收端出现两次 ID 701，发送端只有一条已确认记录、一次重试、零待处理。业务侧需要按 ID 去重。其他故障和协议测试见[场景索引](../docs/verification.md)。
 
-## 2026-12-24 持续投递 24 小时
+<a id="soak-021"></a>
 
-12 月 23 日至 24 日在 Docker Desktop 的 Linux 容器中运行。单个 MoonForward Native CLI 进程使用 PackedForward 和 ACK，向 Fluent Bit 4.2.3 每轮发送 128 条，轮间等待 60 秒，共 1,441 轮。测试覆盖间歇投递和空闲连接复用。计时包含发送、轮间等待、接收端停止和日志核对。
+## 2026-12-27 · 0.2.1 间歇投递 24 小时
+
+12 月 26 日 20:50 至 27 日 20:50（北京时间），单个 Linux Native 调试版 CLI 进程以 PackedForward 模式向 Fluent Bit 4.2.3 发送 1,441 轮日志，每轮 128 条，轮间休眠 60 秒。发送容器运行 86,401.11 秒，计时包含轮间等待，接收端停止和 ID 比对在计时结束后执行。
+
+[发送脚本](soak-sender.sh)记录投递统计和进程内存，[核对脚本](soak.ps1)检查客户端计数，再遍历 Fluent Bit 输出。ID 1 至 184,448 各出现一次。全部事件收到匹配 ACK，失败、结果不确定、丢弃、重试和待处理计数均为 0。ACK 丢失时重试仍可能产生重复，见[故障实测](inflight.ps1)。
+
+| 观测项 | 本次结果 |
+| --- | --- |
+| 待发队列峰值 | 128 条、4,224 字节，上限 512 条、32 KiB |
+| 在途批次峰值 | 128 条、4,224 字节，上限 128 条、8 KiB |
+| 发送端 VmRSS | 425,481 次采样，首次 2,944 KiB，第 10 次、峰值和末次均为 3,456 KiB（3.375 MiB） |
+
+[原始汇总 JSON](soak-0.2.1.json) 保留脚本输出。采样间隔约 200 ms，可能漏掉瞬时峰值。本场景检验间歇投递与连接复用，持续高负载见上方批量测试。
+
+从仓库根目录执行以下命令可重建镜像并复跑。本轮使用已核对版本的 0.2.1 镜像，启动时加了 `-SkipBuild`。
+
+```powershell
+pwsh -NoProfile -File integration/soak.ps1 -Rounds 1441 -EventsPerRound 128 -PauseSeconds 60
+```
+
+## 2026-12-24 持续投递 24 小时（历史记录）
+
+12 月 23 日至 24 日在 Docker Desktop 的 Linux 容器中运行。单个 MoonForward Native CLI 进程使用 PackedForward 和 ACK，向 Fluent Bit 4.2.3 每轮发送 128 条，轮间等待 60 秒，共 1,441 轮。测试覆盖间歇投递和空闲连接复用。计时覆盖发送和轮间等待。
 
 ```powershell
 pwsh -NoProfile -File integration/soak.ps1 -Rounds 1441 -EventsPerRound 128 -PauseSeconds 60
