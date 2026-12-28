@@ -1,5 +1,16 @@
 # 投递与验收验证
 
+## 2026-12-28 · 0.2.1 编译器复核
+
+Windows x64 MSVC 与 Linux x86_64 容器均使用 `moonc v1.0.0-rc3+59b6157b9`。在仓库根目录执行 `moon version --all`，查看 `moonc` 行。[版本检查脚本](check_moonc.py)在 Windows 和容器构建时执行，要求至少 1.0.0-rc3。可从 [Actions](https://github.com/wjw8848/moonforward/actions/workflows/check.yml) 搜索 `Verified moonc`。手动选择默认参数运行可复查已发布的 Mooncakes 库与 CLI。
+
+| 场景 | 本地复核结果 |
+| --- | --- |
+| Native 与 Wasm GC | Windows 与 Linux 各 54/54，Wasm GC 根包 19/19。协议与 TCP 共 428/448 行（95.54%）。两端 CLI 通过输入限制测试。 |
+| 双接收端 | Fluent Bit、Fluentd 和 Fluent Bit IPv6 各核对 5 条事件、3 个 ACK。Ruby MessagePack 解码三种模式，第三帧缺失 ACK 与错误 ACK 均按预期失败。 |
+| 故障及恢复 | 重启后核对 3 条日志和 1 条拒绝。在途 ACK 丢失时 ID 701 出现两次，客户端重试 1 次，确认 1 次。另验证了持续断连、背压、过期 ACK 和半帧断线。 |
+| 间歇投递 | 4 轮各 64 条，接收端核对 256 条。下方 24 小时数据采自 12 月 26 日至 27 日的独立长测。 |
+
 ## 0.2.1 复测记录
 
 [首轮整改与双平台 CI](https://github.com/wjw8848/moonforward/actions/runs/51932259458) 对应代码提交 [15b6fe5](https://github.com/wjw8848/moonforward/tree/15b6fe5)。用 [复查指南](../docs/verification.md) 定位命令和场景。Windows Release 版在首轮主评审的原始网络脚本中通过 22/22，输入脚本通过 12/13。失败组检查旧版本号、批次预算提示和缺失文件退出码。在副本中只更新版本号、提示匹配和缺失文件预期后，输入脚本通过 13/13。两次均由维护者复跑。

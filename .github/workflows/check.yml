@@ -34,6 +34,7 @@ jobs:
           if (!$tools) { throw 'MSVC not found' }
           Import-Module "$tools\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
           Enter-VsDevShell -VsInstallPath $tools -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          python integration/check_moonc.py
           moon update
           moon test --target native
           moon build --target native --release cmd/moonforward
@@ -49,6 +50,8 @@ jobs:
       - name: Build, test and verify both real receivers
         shell: pwsh
         run: ./integration/verify.ps1 -Receiver Both -IncludeIPv6
+      - name: Report the compiler used inside the build container
+        run: docker run --rm --entrypoint python3 moonforward-smoke:local /tmp/check_moonc.py
       - name: Verify delivery across a Fluent Bit restart
         shell: pwsh
         run: ./integration/recovery.ps1 -SkipBuild

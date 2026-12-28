@@ -23,6 +23,8 @@ Expect five verified events per receiver in three frames. The consumer check bui
 
 Build from this checkout with `moon build --target native cmd/moonforward`. [Mooncakes](https://mooncakes.io/docs/wjw8848/moonforward) hosts 0.2.1. The commands above check both the registry and this checkout. See the [live delivery demo](https://github.com/wjw8848/moonforward/actions/workflows/demo.yml).
 
+The contest requires `moonc >= 1.0.0-rc3`. Check the `moonc` line of `moon version --all` or run `python integration/check_moonc.py` from this checkout to enforce the CI minimum.
+
 The following POSIX shell commands need a MoonBit Native toolchain and a Forward listener on loopback. On Windows use the x64 Native Tools command prompt with MSVC and the Windows SDK for Native compilation. The [Docker build](integration/Dockerfile) includes the Linux C compiler settings used in CI.
 
 ```sh

@@ -62,7 +62,9 @@ pwsh -NoProfile -File integration/latency.ps1 -Samples 500
 
 从源码构建可运行 `moon build --target native cmd/moonforward`，程序位于 `_build/native/debug/build/cmd/moonforward/moonforward.exe`。安装后运行 `moonforward --version`，应打印 `moonforward 0.2.1`。
 
-需要 MoonBit Native 工具链。Linux 容器是已验证的环境。Windows 原生构建已用 MSVC 14.44 与 Windows SDK 10.0.26100 验证。请从 Visual Studio 的 x64 Native Tools 命令行执行；MinGW 不支持本项目采用的异步依赖。使用较新的 GCC 时如果遇到 `posix_spawn_file_actions_addchdir_np` 未声明，参考 [Dockerfile 中的编译器配置](integration/Dockerfile)。
+本项目验收要求 `moonc >= 1.0.0-rc3`。从源码构建或安装 Mooncakes 包需要 MoonBit Native 工具链。先用 `moon version --all` 查看 `moonc` 一行。在仓库根目录运行 `python integration/check_moonc.py` 可执行与 CI 相同的检查。
+
+Linux 容器是已验证的环境。Windows 原生构建已用 MSVC 14.44 与 Windows SDK 10.0.26100 验证。请从 Visual Studio 的 x64 Native Tools 命令行执行；MinGW 不支持本项目采用的异步依赖。使用较新的 GCC 时如果遇到 `posix_spawn_file_actions_addchdir_np` 未声明，参考 [Dockerfile 中的编译器配置](integration/Dockerfile)。
 
 ```sh
 # 在已有 MoonBit 模块中引入库

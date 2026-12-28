@@ -1,4 +1,5 @@
 **
+!integration/check_moonc.py
 !moon.mod
 !moon.pkg
 !*.mbt

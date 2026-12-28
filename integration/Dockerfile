@@ -1,5 +1,6 @@
 FROM gcc:14-bookworm
 
+COPY integration/check_moonc.py /tmp/check_moonc.py
 RUN curl -fsSL --retry 2 https://cli.moonbitlang.com/install/unix.sh -o /tmp/moon-install.sh \
     && bash /tmp/moon-install.sh \
     && rm /tmp/moon-install.sh
@@ -11,6 +12,8 @@ RUN printf '%s\n' '#!/bin/sh' 'for arg do' \
     'done' 'exec /usr/bin/cc "$@"' > /usr/local/bin/cc \
     && chmod +x /usr/local/bin/cc \
     && ln -s /usr/bin/ar /usr/local/bin/ar
+
+RUN python3 /tmp/check_moonc.py
 
 WORKDIR /work
 COPY moon.mod ./
